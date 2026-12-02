@@ -1,0 +1,6 @@
+transaction_id,payment_reference,transaction_date,transaction_type,transaction_status,amount,currency,order_id,customer_email
+SHOP-0001,PAY-10001,2026-11-01,PAYMENT,COMPLETED,129.99,AUD,ORD-50001,customer1@example.com
+SHOP-0002,PAY-10002,2026-11-01,PAYMENT,COMPLETED,49.50,AUD,ORD-50002,customer2@example.com
+SHOP-0003,PAY-10003,2026-11-02,PAYMENT,COMPLETED,89.00,AUD,ORD-50003,customer3@example.com
+SHOP-0004,PAY-10004,2026-11-02,PAYMENT,COMPLETED,25.00,AUD,ORD-50004,customer4@example.com
+SHOP-0005,PAY-10005,2026-11-03,PAYMENT,PENDING,75.00,AUD,ORD-50005,customer5@example.com

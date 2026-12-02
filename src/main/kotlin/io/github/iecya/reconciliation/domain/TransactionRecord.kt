@@ -3,7 +3,7 @@ package io.github.iecya.reconciliation.domain
 import java.time.LocalDate
 import java.util.UUID
 
-enum class TransactionType { CREDIT }
+enum class TransactionType { PAYMENT }
 
 enum class TransactionCurrency { AUD }
 
@@ -21,5 +21,5 @@ data class TransactionRecord(
     val transactionType: TransactionType? = null,
     val transactionAmount: Long? = null,
     val transactionCurrency: TransactionCurrency? = null,
-    val validationError: List<String>? = emptyList(),
+    val validationError: List<String> = emptyList(),
 )

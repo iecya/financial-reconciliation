@@ -1,46 +1,80 @@
 package io.github.iecya.reconciliation.adapters.outbound
 
-import org.junit.jupiter.api.AfterAll
-import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
-import java.nio.file.Path
+import org.junit.jupiter.api.io.TempDir
+import java.io.UncheckedIOException
 import java.nio.file.Files
-import kotlin.test.assertEquals
+import java.nio.file.Path
 
 class CSVReaderTest {
 
+    @TempDir
+    lateinit var tempDir: Path
+
     private val csvReader = CSVReader()
 
-   companion object {
-       private lateinit var tempDir: Path
-       private lateinit var csvReport: Path
-       private val csvContent = """
-            transaction_id,amount,currency
-            TX001,100.00,AUD
-            TX002,50.00,AUD
-        """.trimIndent()
-
-       @JvmStatic
-       @BeforeAll
-       fun createCsvFiles() {
-           tempDir = Files.createTempDirectory("csv-reader-test")
-           csvReport = tempDir.resolve("csv-report.csv")
-           Files.writeString(csvReport, csvContent)
-       }
-
-       @JvmStatic
-       @AfterAll
-       fun deleteCsvFiles() {
-           Files.deleteIfExists(csvReport)
-           Files.deleteIfExists(tempDir)
-       }
-   }
-
+    private fun writeCsvFile(name: String, content: String): Path {
+        val file = tempDir.resolve(name)
+        Files.writeString(file, content)
+        return file
+    }
 
     @Test
-    fun`GIVEN a valid CSV report containing a header and transaction records, WHEN its headers are read, THEN all column names are returned`() {
-        val headers = csvReader.getHeaders(csvReport)
-        val expectedHeaders = listOf("amount", "currency", "transaction_id")
-        assertEquals(expectedHeaders.sorted(), headers.sorted())
+    fun `GIVEN a valid CSV report containing a header and transaction records, WHEN its headers are read, THEN all column names are returned in CSV order`() {
+        val csvFile = writeCsvFile(
+            "csv-report.csv",
+            """
+                transaction_id,amount,currency
+                TX001,100.00,AUD
+                TX002,50.00,AUD
+            """.trimIndent()
+        )
+
+        val headers = csvReader.getHeaders(csvFile)
+
+        assertEquals(
+            listOf("transaction_id", "amount", "currency"),
+            headers,
+            "Expected headers to be returned in CSV column order"
+        )
+    }
+
+    @Test
+    fun `GIVEN a CSV report containing quoted column headers, WHEN its headers are read, THEN all column names are returned without quotation marks`() {
+        val csvFile = writeCsvFile(
+            "quoted-csv-report.csv",
+            """
+                "transaction_id","amount","currency"
+                "TX001","100.00","AUD"
+            """.trimIndent()
+        )
+
+        val headers = csvReader.getHeaders(csvFile)
+
+        assertEquals(
+            listOf("transaction_id", "amount", "currency"),
+            headers,
+            "Expected parsed header values without their CSV quoting syntax"
+        )
+    }
+
+    @Test
+    fun `GIVEN a CSV report containing an unclosed quoted header field, WHEN its headers are read, THEN an UncheckedIOException is thrown`() {
+        val csvFile = writeCsvFile(
+            "malformed-csv-report.csv",
+            """
+                "transaction_id,amount,currency
+                TX001,100.00,AUD
+                TX002,50.00,AUD
+            """.trimIndent()
+        )
+
+        assertThrows(
+            UncheckedIOException::class.java,
+            { csvReader.getHeaders(csvFile) },
+            "Expected reading an unclosed quoted header field to throw UncheckedIOException"
+        )
     }
 }

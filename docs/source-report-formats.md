@@ -10,11 +10,11 @@ The application supports two sources:
 
 Both sources provide CSV reports with the following characteristics:
 
-- UTF-8 encoding.
+- UTF-8 encoding, with or without an initial byte order mark (BOM).
 - Comma-separated values.
 - Header row required.
 - Standard CSV quoting conventions.
-- LF or CRLF line endings.
+- LF, CRLF or CR line endings.
 - Source identifier and external report ID supplied separately during ingestion.
 
 Mandatory fields must have a value in every transaction record.

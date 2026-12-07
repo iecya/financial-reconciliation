@@ -12,21 +12,28 @@ class ReportContentHasher {
         val lineFeed = 10.toByte()
 
         var previousWasCarriageReturn = false
+        var pendingLineFeeds = 0
 
         Files.newInputStream(file).use { stream ->
             var bytesRead = stream.read(readBuffer)
             while (bytesRead != -1) {
                 for (index in 0 until bytesRead) {
-                    val currentByte = readBuffer[index]
-                    when (currentByte) {
+                    when (val currentByte = readBuffer[index]) {
                         carriageReturn -> {
-                            digest.update(lineFeed)
+                            pendingLineFeeds++
                             previousWasCarriageReturn = true
                         }
                         lineFeed if previousWasCarriageReturn -> {
                             previousWasCarriageReturn = false
                         }
+                        lineFeed -> {
+                            pendingLineFeeds++
+                        }
                         else -> {
+                            while (pendingLineFeeds > 0) {
+                                digest.update(lineFeed)
+                                pendingLineFeeds--
+                            }
                             digest.update(currentByte)
                             previousWasCarriageReturn = false
                         }

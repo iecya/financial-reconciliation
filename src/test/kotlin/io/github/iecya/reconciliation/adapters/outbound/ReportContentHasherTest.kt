@@ -125,4 +125,32 @@ class ReportContentHasherTest {
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
+
+    @Test
+    fun `GIVEN a report whose content ends with multiple LF characters, WHEN its normalized content hash is computed, THEN the hash is calculated from the content with all trailing LFs omitted`() {
+        val content = "header\nrow\n\n"
+        val csvFile = writeCsvFile("trailing-lf-csv-report.csv", content)
+
+        val normalisedContent = "header\nrow"
+        val expectedHash = MessageDigest
+            .getInstance("SHA-256")
+            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+        assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
+    }
+
+    @Test
+    fun `GIVEN a report whose content ends with CRLF, WHEN its normalized content hash is computed, THEN the CRLF is normalized to LF, then omitted as a trailing newline`() {
+        val content = "transaction_id,payment_reference\r\n"
+        val csvFile = writeCsvFile("trailing-crlf-csv-report.csv", content)
+
+        val normalisedContent = "transaction_id,payment_reference"
+        val expectedHash = MessageDigest
+            .getInstance("SHA-256")
+            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+        assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
+    }
 }

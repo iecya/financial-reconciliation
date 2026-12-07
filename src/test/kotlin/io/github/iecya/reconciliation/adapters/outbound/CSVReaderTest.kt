@@ -77,4 +77,23 @@ class CSVReaderTest {
             "Expected reading an unclosed quoted header field to throw UncheckedIOException"
         )
     }
+
+    @Test
+    fun `GIVEN a CSV report whose first header is preceded by a UTF-8 BOM, WHEN its headers are read, THEN the returned column names do not contain the BOM`() {
+        val csvFile = writeCsvFile(
+            "bom-csv-report.csv",
+            "\uFEFF" + """
+                transaction_id,amount,currency
+                TX001,100.00,AUD
+                TX002,50.00,AUD
+            """.trimIndent()
+        )
+
+        val headers = csvReader.getHeaders(csvFile)
+
+        assertEquals(
+            listOf("transaction_id", "amount", "currency"),
+            headers
+        )
+    }
 }

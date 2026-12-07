@@ -1,5 +1,6 @@
 package io.github.iecya.reconciliation.adapters.outbound
 
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -20,42 +21,16 @@ class ReportContentHasherTest {
         return file
     }
 
+    private fun sha256Of(content: String): String = MessageDigest
+        .getInstance("SHA-256")
+        .digest(content.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
     @Test
     fun `GIVEN a report with LF line endings, WHEN its normalized content hash is computed, THEN the hash is based on the content with LF line endings`() {
-        val content = "header\nrow"
+        val content = "transaction_id,payment_reference\ntransaction-001,reference-001"
         val csvFile = writeCsvFile("LF-csv-report.csv", content)
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(content.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-
-        assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
-    }
-
-    @Test
-    fun `GIVEN a report with CRLF line endings, WHEN its normalized content hash is computed, THEN the hash matches the hash for the same report with LF line endings`() {
-        val content = "header\r\nrow"
-        val csvFile = writeCsvFile("CRLF-csv-report.csv", content)
-
-        val normalisedContent = "header\nrow"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-
-        assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
-    }
-
-    @Test
-    fun `GIVEN a report with mixed LF and CRLF line endings, WHEN its normalized content hash is computed, THEN the hash matches the equivalent report with all LF line endings`() {
-        val content = "header\nrow1\r\nrow2"
-        val csvFile = writeCsvFile("CRLF-LF-csv-report.csv", content)
-
-        val normalisedContent = "header\nrow1\nrow2"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(content)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
@@ -64,10 +39,7 @@ class ReportContentHasherTest {
     fun `GIVEN a report with no line endings, WHEN its normalized content hash is computed, THEN its content is hashed unchanged`() {
         val content = "transaction_id,payment_reference,transaction_date"
         val csvFile = writeCsvFile("single-line-csv-report.csv", content)
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(content.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(content)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
@@ -76,10 +48,7 @@ class ReportContentHasherTest {
     fun `GIVEN a report with an empty file, WHEN its normalized content hash is computed, THEN the result is the hash of empty content`() {
         val content = ""
         val csvFile = writeCsvFile("empty-csv-report.csv", content)
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(content.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(content)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
@@ -90,10 +59,29 @@ class ReportContentHasherTest {
         val csvFile = writeCsvFile("non-ASCII-char-csv-report.csv", content)
 
         val normalisedContent = "transaction_id,payment_reference\n123,Café"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(normalisedContent)
+
+        assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
+    }
+
+    @Test
+    fun `GIVEN a report with CRLF line endings, WHEN its normalized content hash is computed, THEN the hash matches the hash for the same report with LF line endings`() {
+        val content = "transaction_id,payment_reference\r\ntransaction-001,reference-001"
+        val csvFile = writeCsvFile("CRLF-csv-report.csv", content)
+
+        val normalisedContent = "transaction_id,payment_reference\ntransaction-001,reference-001"
+        val expectedHash = sha256Of(normalisedContent)
+
+        assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
+    }
+
+    @Test
+    fun `GIVEN a report with mixed LF and CRLF line endings, WHEN its normalized content hash is computed, THEN the hash matches the equivalent report with all LF line endings`() {
+        val content = "transaction_id,payment_reference\ntransaction-001,reference-001\r\ntransaction-002,reference-002"
+        val csvFile = writeCsvFile("mixed-line-endings-csv-report.csv", content)
+
+        val normalisedContent = "transaction_id,payment_reference\ntransaction-001,reference-001\ntransaction-002,reference-002"
+        val expectedHash = sha256Of(normalisedContent)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
@@ -104,10 +92,7 @@ class ReportContentHasherTest {
         val csvFile = writeCsvFile("consecutive-CRLF-csv-report.csv", content)
 
         val normalisedContent = "transaction_id,payment_reference\n\n123,Café"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(normalisedContent)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
@@ -118,24 +103,18 @@ class ReportContentHasherTest {
         val csvFile = writeCsvFile("standalone-CR-csv-report.csv", content)
 
         val normalisedContent = "transaction_id,payment_reference\n123,Café"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(normalisedContent)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
 
     @Test
     fun `GIVEN a report whose content ends with multiple LF characters, WHEN its normalized content hash is computed, THEN the hash is calculated from the content with all trailing LFs omitted`() {
-        val content = "header\nrow\n\n"
+        val content = "transaction_id,payment_reference\ntransaction-001,reference-001\n\n"
         val csvFile = writeCsvFile("trailing-lf-csv-report.csv", content)
 
-        val normalisedContent = "header\nrow"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val normalisedContent = "transaction_id,payment_reference\ntransaction-001,reference-001"
+        val expectedHash = sha256Of(normalisedContent)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
@@ -146,10 +125,7 @@ class ReportContentHasherTest {
         val csvFile = writeCsvFile("trailing-crlf-csv-report.csv", content)
 
         val normalisedContent = "transaction_id,payment_reference"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(normalisedContent)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
@@ -160,10 +136,7 @@ class ReportContentHasherTest {
         val csvFile = writeCsvFile("bom-csv-report.csv", content)
 
         val normalisedContent = "transaction_id,payment_reference"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(normalisedContent)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
@@ -171,14 +144,41 @@ class ReportContentHasherTest {
     @Test
     fun `GIVEN a report containing one byte that do not form a complete UTF-8 BOM, WHEN its normalized content hash is computed, THEN those bytes are preserved and included in the hash unchanged`() {
         val content = "A"
-        val csvFile = writeCsvFile("less-than-3-bytes-csv-report.csv", content)
+        val csvFile = writeCsvFile("one-byte-csv-report.csv", content)
 
         val normalisedContent = "A"
-        val expectedHash = MessageDigest
-            .getInstance("SHA-256")
-            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val expectedHash = sha256Of(normalisedContent)
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
+
+    @Test
+    fun `GIVEN a report requiring content normalisation, WHEN its normalized content hash is computed, THEN the original file content remains unchanged`() {
+        val content = "\uFEFFtransaction_id,payment_reference\r\ntransaction-001,reference-001\r\n"
+        val file = writeCsvFile("unchanged-source.csv", content)
+        val originalBytes = Files.readAllBytes(file)
+
+        reportContentHasher.hashNormalizedContent(file)
+
+        val bytesAfterHashing = Files.readAllBytes(file)
+        assertArrayEquals(originalBytes, bytesAfterHashing)
+    }
+
+    @Test
+    fun `GIVEN equivalent reports with BOM, CRLF and trailing newlines differences, WHEN their normalized content hashes are computed, THEN both hashes are equal`() {
+        val plainFile = writeCsvFile(
+            "plain-lf-report.csv",
+            "transaction_id,payment_reference\ntransaction-001,reference-001"
+        )
+        val variantFile = writeCsvFile(
+            "bom-crlf-trailing-newlines-report.csv",
+            "\uFEFFtransaction_id,payment_reference\r\ntransaction-001,reference-001\r\n\r\n"
+        )
+
+        assertEquals(
+            reportContentHasher.hashNormalizedContent(plainFile),
+            reportContentHasher.hashNormalizedContent(variantFile)
+        )
+    }
+
 }

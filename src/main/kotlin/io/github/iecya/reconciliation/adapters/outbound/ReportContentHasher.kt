@@ -10,37 +10,60 @@ class ReportContentHasher {
         val readBuffer = ByteArray(8192)
         val carriageReturn = 13.toByte()
         val lineFeed = 10.toByte()
+        val bomBytes = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        val firstThreeBytes = ByteArray(3)
 
         var previousWasCarriageReturn = false
         var pendingLineFeeds = 0
+        var filePosition = 0
+
+
+
+        fun processContentByte(currentByte: Byte) {
+            when (currentByte) {
+                carriageReturn -> {
+                    pendingLineFeeds++
+                    previousWasCarriageReturn = true
+                }
+                lineFeed if previousWasCarriageReturn -> {
+                    previousWasCarriageReturn = false
+                }
+                lineFeed -> {
+                    pendingLineFeeds++
+                }
+                else -> {
+                    while (pendingLineFeeds > 0) {
+                        digest.update(lineFeed)
+                        pendingLineFeeds--
+                    }
+                    digest.update(currentByte)
+                    previousWasCarriageReturn = false
+                }
+            }
+        }
 
         Files.newInputStream(file).use { stream ->
             var bytesRead = stream.read(readBuffer)
             while (bytesRead != -1) {
                 for (index in 0 until bytesRead) {
-                    when (val currentByte = readBuffer[index]) {
-                        carriageReturn -> {
-                            pendingLineFeeds++
-                            previousWasCarriageReturn = true
-                        }
-                        lineFeed if previousWasCarriageReturn -> {
-                            previousWasCarriageReturn = false
-                        }
-                        lineFeed -> {
-                            pendingLineFeeds++
-                        }
-                        else -> {
-                            while (pendingLineFeeds > 0) {
-                                digest.update(lineFeed)
-                                pendingLineFeeds--
-                            }
-                            digest.update(currentByte)
-                            previousWasCarriageReturn = false
-                        }
-                    }
-                }
+                    val currentByte = readBuffer[index]
+                    if (filePosition < firstThreeBytes.size) {
+                        firstThreeBytes[filePosition] = currentByte
 
+                        if (filePosition == 2 && !firstThreeBytes.contentEquals(bomBytes)) {
+                            firstThreeBytes.forEach(::processContentByte)
+                        }
+                    } else {
+                        processContentByte(currentByte)
+                    }
+                    if (filePosition < firstThreeBytes.size) filePosition++
+                }
                 bytesRead = stream.read(readBuffer)
+            }
+            if (filePosition < firstThreeBytes.size) {
+                for (index in 0 until filePosition) {
+                    processContentByte(firstThreeBytes[index])
+                }
             }
         }
         return digest.digest().toHexString()

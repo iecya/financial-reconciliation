@@ -153,4 +153,32 @@ class ReportContentHasherTest {
 
         assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
     }
+
+    @Test
+    fun `GIVEN a report that starts with a UTF-8 BOM followed by content, WHEN its normalized content hash is computed, THEN the hash is calculated from the content without the initial BOM`() {
+        val content = "\uFEFFtransaction_id,payment_reference"
+        val csvFile = writeCsvFile("bom-csv-report.csv", content)
+
+        val normalisedContent = "transaction_id,payment_reference"
+        val expectedHash = MessageDigest
+            .getInstance("SHA-256")
+            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+        assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
+    }
+
+    @Test
+    fun `GIVEN a report containing one byte that do not form a complete UTF-8 BOM, WHEN its normalized content hash is computed, THEN those bytes are preserved and included in the hash unchanged`() {
+        val content = "A"
+        val csvFile = writeCsvFile("less-than-3-bytes-csv-report.csv", content)
+
+        val normalisedContent = "A"
+        val expectedHash = MessageDigest
+            .getInstance("SHA-256")
+            .digest(normalisedContent.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+        assertEquals(expectedHash, reportContentHasher.hashNormalizedContent(csvFile))
+    }
 }

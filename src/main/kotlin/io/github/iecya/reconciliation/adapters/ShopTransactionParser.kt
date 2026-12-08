@@ -59,7 +59,11 @@ class ShopTransactionParser {
         val value = record["amount"]!!
         val formatRegex = """^\d+\.\d{2}$""".toRegex()
         return if (formatRegex.matches(value)) {
-            value.replace(".", "").toLong()
+            value.replace(".", "").toLongOrNull()
+                ?: run {
+                    validationErrors.add("amount exceeds the maximum supported amount, received: '$value'")
+                    null
+                }
         } else {
             validationErrors.add("amount must be a decimal number with two(2) decimal places, received: '$value'")
             null

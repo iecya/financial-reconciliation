@@ -77,7 +77,11 @@ class PPTransactionParser {
         val value = record["Gross Amount"]!!
         val formatRegex = """^\d+$""".toRegex()
         return if (formatRegex.matches(value)) {
-            value.toLong()
+            value.toLongOrNull()
+                ?: run {
+                    validationErrors.add("Gross Amount exceeds the maximum supported amount, received: '$value'")
+                    null
+                }
         } else {
             validationErrors.add("Gross Amount must be a non-decimal integer, received: '$value'")
             null

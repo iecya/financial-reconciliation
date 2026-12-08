@@ -5,6 +5,7 @@ import io.github.iecya.reconciliation.domain.TransactionRecord
 import io.github.iecya.reconciliation.domain.TransactionStatus
 import io.github.iecya.reconciliation.domain.TransactionType
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
@@ -161,6 +162,21 @@ class ShopTransactionParserTest {
             expectedValidTransactionRecord(reportId).copy(transactionAmount = null),
             result,
             "amount must be a decimal number with two(2) decimal places, received: '$invalidAmount'",
+        )
+    }
+
+    @Test
+    fun `GIVEN a SHOP record with an amount that exceeds the supported Long range, WHEN parsed, THEN it retains other data and reports the amount error`() {
+        val sourceRecord = validShopRecord().toMutableMap().apply {
+            this["amount"] = "92233720368547758.08"
+        }
+        val reportId = UUID.randomUUID()
+        val actual = parser.parseCSVTransactionRecord(reportId, sourceRecord)
+
+        assertInvalidRecord(
+            expectedValidTransactionRecord(reportId).copy(transactionAmount = null),
+            actual,
+            "amount exceeds the maximum supported amount, received: '92233720368547758.08'",
         )
     }
 

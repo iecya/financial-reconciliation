@@ -5,6 +5,7 @@ import io.github.iecya.reconciliation.domain.TransactionRecord
 import io.github.iecya.reconciliation.domain.TransactionStatus
 import io.github.iecya.reconciliation.domain.TransactionType
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
@@ -162,6 +163,21 @@ class PPTransactionParserTest {
             expectedValidTransactionRecord(reportId).copy(transactionAmount = null),
             actual,
             "Gross Amount must be a non-decimal integer, received: '$invalidAmount'",
+        )
+    }
+
+    @Test
+    fun `GIVEN a PP record with a Gross Amount that exceeds the supported Long range, WHEN parsed, THEN it retains other data and reports the amount error`() {
+        val sourceRecord = validPPRecord().toMutableMap().apply {
+            this["Gross Amount"] = "9223372036854775808"
+        }
+        val reportId = UUID.randomUUID()
+        val actual = parser.parseCSVTransactionRecord(reportId, sourceRecord)
+
+        assertInvalidRecord(
+            expectedValidTransactionRecord(reportId).copy(transactionAmount = null),
+            actual,
+            "Gross Amount exceeds the maximum supported amount, received: '9223372036854775808'",
         )
     }
 

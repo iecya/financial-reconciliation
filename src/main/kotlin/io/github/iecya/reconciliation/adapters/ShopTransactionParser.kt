@@ -1,0 +1,87 @@
+package io.github.iecya.reconciliation.adapters
+
+import io.github.iecya.reconciliation.domain.TransactionCurrency
+import io.github.iecya.reconciliation.domain.TransactionRecord
+import io.github.iecya.reconciliation.domain.TransactionStatus
+import io.github.iecya.reconciliation.domain.TransactionType
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.time.format.ResolverStyle
+import java.util.UUID
+import kotlin.enums.enumEntries
+
+class ShopTransactionParser {
+    private val shopDateFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)
+
+    private fun validateNonEmptyString(
+        column: String,
+        record: Map<String, String>,
+        validationErrors: MutableList<String>,
+    ): String? {
+        val value = record[column]!!.trim()
+        return value.ifEmpty {
+            validationErrors.add("$column is required")
+            null
+        }
+    }
+
+    private fun validateDateFormat(
+        record: Map<String, String>,
+        validationErrors: MutableList<String>,
+    ): LocalDate? {
+        val value = record["transaction_date"]!!
+        return try {
+            LocalDate.parse(value, shopDateFormatter)
+        } catch (_: DateTimeParseException) {
+            validationErrors.add("transaction_date must be a valid date in yyyy-MM-dd format, received: '$value'")
+            null
+        }
+    }
+
+    private inline fun <reified T : Enum<T>> validateEnumValue(
+        column: String,
+        record: Map<String, String>,
+        validationErrors: MutableList<String>,
+    ): T? {
+        val value = record[column]!!.trim()
+        val enumName = enumEntries<T>().firstOrNull{ it.name == value }
+        if (enumName == null) {
+            validationErrors.add("$column must be one of the following values: ${enumEntries<T>()}, received: '$value'")
+        }
+        return enumName
+    }
+
+    private fun validateAmount(
+        record: Map<String, String>,
+        validationErrors: MutableList<String>,
+    ): Long? {
+        val value = record["amount"]!!
+        val formatRegex = """^\d+\.\d{2}$""".toRegex()
+        return if (formatRegex.matches(value)) {
+            value.replace(".", "").toLong()
+        } else {
+            validationErrors.add("amount must be a decimal number with two(2) decimal places, received: '$value'")
+            null
+        }
+    }
+
+    fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): TransactionRecord {
+        val validationErrors = mutableListOf<String>()
+
+        return TransactionRecord(
+            internalRecordId = UUID.randomUUID(),
+            sourceReportId = reportId,
+            externalTransactionId = validateNonEmptyString("transaction_id", record, validationErrors),
+            transactionReference = validateNonEmptyString("payment_reference", record, validationErrors),
+            financialTransactionId = null,
+            transactionStatus = validateEnumValue<TransactionStatus>("transaction_status", record, validationErrors),
+            transactionDate = validateDateFormat(record, validationErrors),
+            transactionProcessingDate = null,
+            transactionType = validateEnumValue<TransactionType>("transaction_type", record, validationErrors),
+            transactionAmount = validateAmount(record, validationErrors),
+            transactionCurrency = validateEnumValue<TransactionCurrency>("currency", record, validationErrors),
+            validationErrors = validationErrors.toList(),
+        )
+    }
+}

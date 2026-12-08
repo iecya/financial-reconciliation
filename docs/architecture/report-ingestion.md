@@ -8,10 +8,10 @@ Report preparation is responsible for validating the structure of a received sou
 
 The CSV reader and report validator have separate responsibilities:
 
-- `CSVReader` reads a locally stored CSV file and extracts its column headers. An initial UTF-8 BOM is ignored when reading the file.
+- `CSVReader` reads a locally stored CSV file, extracts its column headers, and can deliver its data records incrementally as maps from header names to cell values. The header row is not delivered as a data record. An initial UTF-8 BOM is ignored when reading the file.
 - `ReportValidator` compares the extracted headers against the mandatory columns required by the originating source and identifies any missing columns.
 
-The reader and validator operate independently of source-specific report requirements. Their coordination is the responsibility of the report preparation process.
+The reader and validator operate independently of source-specific report requirements. The reader owns the file and CSV parsing lifecycle while delivering each complete record to its callback; it does not select or invoke source-specific parsers. Their coordination is the responsibility of the report preparation process.
 
 Individual transaction record validation is performed during record processing, not during report preparation.
 

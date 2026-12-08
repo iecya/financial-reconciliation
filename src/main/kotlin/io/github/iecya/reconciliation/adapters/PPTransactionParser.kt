@@ -8,7 +8,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
-import java.util.Currency
 import java.util.UUID
 
 enum class PPEventType { SALE }
@@ -22,7 +21,7 @@ class PPTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): String? {
-        val value = record[column]!!.trim()
+        val value = record[column]!!
         return value.ifEmpty {
             validationErrors.add("$column is required")
             null
@@ -35,7 +34,7 @@ class PPTransactionParser {
         validationErrors: MutableList<String>,
         optional: Boolean = false
     ): LocalDate? {
-        val value = record[column]?.trim()
+        val value = record[column]
 
         if (value.isNullOrEmpty() && optional) return null
 
@@ -50,7 +49,7 @@ class PPTransactionParser {
 
     private fun validateEventStatus(record: Map<String, String>, validationErrors: MutableList<String>): TransactionStatus? {
         val column = "Event Status"
-        return when(val value = record[column]!!.trim()) {
+        return when(val value = record[column]!!) {
             "PENDING" -> TransactionStatus.PENDING
             "SETTLED" -> TransactionStatus.COMPLETED
             else -> {
@@ -62,7 +61,7 @@ class PPTransactionParser {
 
     private fun validateEventType(record: Map<String, String>, validationErrors: MutableList<String>): TransactionType? {
         val column = "Event Type"
-        return when(val value = record[column]!!.trim()) {
+        return when(val value = record[column]!!) {
             "SALE" -> TransactionType.PAYMENT
             else -> {
                 validationErrors.add("$column must be one of the following values: [SALE], received: '$value'")
@@ -75,7 +74,7 @@ class PPTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): Long? {
-        val value = record["Gross Amount"]!!.trim()
+        val value = record["Gross Amount"]!!
         val formatRegex = """^\d+$""".toRegex()
         return if (formatRegex.matches(value)) {
             value.toLong()
@@ -87,7 +86,7 @@ class PPTransactionParser {
 
     private fun validateCurrencyCode(record: Map<String, String>, validationErrors: MutableList<String>): TransactionCurrency? {
         val column = "Currency Code"
-        return when (val value = record[column]!!.trim()) {
+        return when (val value = record[column]!!) {
             "AUD" -> TransactionCurrency.AUD
             else -> {
                 validationErrors.add(
@@ -100,19 +99,20 @@ class PPTransactionParser {
 
     fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): TransactionRecord {
         val validationErrors = mutableListOf<String>()
+        val trimmedRecord = record.mapValues { (_, value) -> value.trim() }
 
         return TransactionRecord(
             internalRecordId = UUID.randomUUID(),
             sourceReportId = reportId,
-            externalTransactionId = validateNonEmptyString("Event ID", record, validationErrors),
-            transactionReference = validateNonEmptyString("Merchant Reference", record, validationErrors),
+            externalTransactionId = validateNonEmptyString("Event ID", trimmedRecord, validationErrors),
+            transactionReference = validateNonEmptyString("Merchant Reference", trimmedRecord, validationErrors),
             financialTransactionId = null,
-            transactionStatus = validateEventStatus(record, validationErrors),
-            transactionDate = validateDateFormat("Event Date", record, validationErrors),
-            transactionProcessingDate = validateDateFormat("Settlement Date", record, validationErrors, true),
-            transactionType = validateEventType(record, validationErrors),
-            transactionAmount = validateGrossAmount(record, validationErrors),
-            transactionCurrency = validateCurrencyCode(record, validationErrors),
+            transactionStatus = validateEventStatus(trimmedRecord, validationErrors),
+            transactionDate = validateDateFormat("Event Date", trimmedRecord, validationErrors),
+            transactionProcessingDate = validateDateFormat("Settlement Date", trimmedRecord, validationErrors, true),
+            transactionType = validateEventType(trimmedRecord, validationErrors),
+            transactionAmount = validateGrossAmount(trimmedRecord, validationErrors),
+            transactionCurrency = validateCurrencyCode(trimmedRecord, validationErrors),
             validationErrors = validationErrors.toList(),
         )
     }

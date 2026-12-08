@@ -66,7 +66,7 @@ class ShopTransactionParserTest {
             this["payment_reference"] = paymentReference
             this["transaction_status"] = status.name
             this["amount"] = amount
-        }
+        }.mapValues { (_, value) -> " $value " }
         val reportId = UUID.randomUUID()
         val internalRecordId = UUID.randomUUID()
 

@@ -65,7 +65,7 @@ class PPTransactionParserTest {
             this["Merchant Reference"] = merchantReference
             this["Event Status"] = eventStatus.name
             this["Gross Amount"] = grossAmount
-        }
+        }.mapValues { (_, value) -> " $value " }
         val reportId = UUID.randomUUID()
         val expected = expectedValidTransactionRecord(reportId).copy(
             transactionReference = merchantReference.trim(),

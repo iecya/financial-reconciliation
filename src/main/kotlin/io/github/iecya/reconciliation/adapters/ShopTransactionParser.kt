@@ -19,7 +19,7 @@ class ShopTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): String? {
-        val value = record[column]!!.trim()
+        val value = record[column]!!
         return value.ifEmpty {
             validationErrors.add("$column is required")
             null
@@ -44,7 +44,7 @@ class ShopTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): T? {
-        val value = record[column]!!.trim()
+        val value = record[column]!!
         val enumName = enumEntries<T>().firstOrNull{ it.name == value }
         if (enumName == null) {
             validationErrors.add("$column must be one of the following values: ${enumEntries<T>()}, received: '$value'")
@@ -68,19 +68,20 @@ class ShopTransactionParser {
 
     fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): TransactionRecord {
         val validationErrors = mutableListOf<String>()
+        val trimmedRecord = record.mapValues { (_, value) -> value.trim() }
 
         return TransactionRecord(
             internalRecordId = UUID.randomUUID(),
             sourceReportId = reportId,
-            externalTransactionId = validateNonEmptyString("transaction_id", record, validationErrors),
-            transactionReference = validateNonEmptyString("payment_reference", record, validationErrors),
+            externalTransactionId = validateNonEmptyString("transaction_id", trimmedRecord, validationErrors),
+            transactionReference = validateNonEmptyString("payment_reference", trimmedRecord, validationErrors),
             financialTransactionId = null,
-            transactionStatus = validateEnumValue<TransactionStatus>("transaction_status", record, validationErrors),
-            transactionDate = validateDateFormat(record, validationErrors),
+            transactionStatus = validateEnumValue<TransactionStatus>("transaction_status", trimmedRecord, validationErrors),
+            transactionDate = validateDateFormat(trimmedRecord, validationErrors),
             transactionProcessingDate = null,
-            transactionType = validateEnumValue<TransactionType>("transaction_type", record, validationErrors),
-            transactionAmount = validateAmount(record, validationErrors),
-            transactionCurrency = validateEnumValue<TransactionCurrency>("currency", record, validationErrors),
+            transactionType = validateEnumValue<TransactionType>("transaction_type", trimmedRecord, validationErrors),
+            transactionAmount = validateAmount(trimmedRecord, validationErrors),
+            transactionCurrency = validateEnumValue<TransactionCurrency>("currency", trimmedRecord, validationErrors),
             validationErrors = validationErrors.toList(),
         )
     }

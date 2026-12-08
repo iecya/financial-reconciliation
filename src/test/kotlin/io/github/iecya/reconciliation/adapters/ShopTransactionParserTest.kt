@@ -149,7 +149,7 @@ class ShopTransactionParserTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["", "100", "100.2", "0.399"])
+    @ValueSource(strings = ["", "-4.00", "100", "100.2", "0.399", "abc"])
     fun `GIVEN a valid SHOP record with either an empty or invalid amount, WHEN the parser parses the record, THEN it returns a TransactionRecord with the corresponding field unset and a validation error identifying the error`(invalidAmount: String) {
         val sourceRecord = validShopRecord().toMutableMap()
         sourceRecord["amount"] = invalidAmount

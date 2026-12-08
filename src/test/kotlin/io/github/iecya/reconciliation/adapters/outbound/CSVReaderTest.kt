@@ -42,6 +42,67 @@ class CSVReaderTest {
     }
 
     @Test
+    fun `GIVEN a CSV report with a header and transaction rows, WHEN rows are read, THEN each data row is delivered as a header-keyed map and the header is excluded`() {
+        val csvFile = writeCsvFile(
+            "transaction-rows.csv",
+            """
+                transaction_id,amount,currency
+                TX001,100.00,AUD
+                TX002,50.00,AUD
+            """.trimIndent()
+        )
+        val records = mutableListOf<Map<String, String>>()
+
+        csvReader.forEachRecord(csvFile) { record -> records.add(record) }
+
+        assertEquals(
+            listOf(
+                mapOf("transaction_id" to "TX001", "amount" to "100.00", "currency" to "AUD"),
+                mapOf("transaction_id" to "TX002", "amount" to "50.00", "currency" to "AUD"),
+            ),
+            records,
+        )
+    }
+
+    @Test
+    fun `GIVEN a CSV report whose header is preceded by a UTF-8 BOM, WHEN rows are read, THEN the header keys do not contain the BOM`() {
+        val csvFile = writeCsvFile(
+            "bom-transaction-rows.csv",
+            "\uFEFF" + """
+                transaction_id,amount,currency
+                TX001,100.00,AUD
+            """.trimIndent()
+        )
+        val records = mutableListOf<Map<String, String>>()
+
+        csvReader.forEachRecord(csvFile) { record -> records.add(record) }
+
+        assertEquals(
+            listOf(mapOf("transaction_id" to "TX001", "amount" to "100.00", "currency" to "AUD")),
+            records,
+        )
+    }
+
+    @Test
+    fun `GIVEN a CSV report with a quoted comma in a field, WHEN rows are read, THEN the comma remains part of that field value`() {
+        val csvFile = writeCsvFile(
+            "quoted-comma-transaction-row.csv",
+            """
+                transaction_id,payment_reference,amount
+                TX001,"PAY,10001",100.00
+            """.trimIndent()
+        )
+        val records = mutableListOf<Map<String, String>>()
+
+        csvReader.forEachRecord(csvFile) { record -> records.add(record) }
+
+        assertEquals(
+            listOf(mapOf("transaction_id" to "TX001", "payment_reference" to "PAY,10001", "amount" to "100.00")),
+            records,
+        )
+    }
+
+    @Test
     fun `GIVEN a CSV report containing quoted column headers, WHEN its headers are read, THEN all column names are returned without quotation marks`() {
         val csvFile = writeCsvFile(
             "quoted-csv-report.csv",

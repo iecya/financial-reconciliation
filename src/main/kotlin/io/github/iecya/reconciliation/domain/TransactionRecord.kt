@@ -10,7 +10,7 @@ enum class TransactionCurrency { AUD }
 enum class TransactionStatus { PENDING, COMPLETED }
 
 data class TransactionRecord(
-    val internalRecordId: UUID,
+    val internalRecordId: UUID = UUID.randomUUID(),
     val sourceReportId: UUID,
     val externalTransactionId: String?,
     val transactionReference: String?,
@@ -21,5 +21,5 @@ data class TransactionRecord(
     val transactionType: TransactionType? = null,
     val transactionAmount: Long? = null,
     val transactionCurrency: TransactionCurrency? = null,
-    val validationError: List<String> = emptyList(),
+    val validationErrors: List<String> = emptyList(),
 )

@@ -33,7 +33,7 @@ Monetary amounts are expressed in AUD.
 | transaction_date | Yes | yyyy-MM-dd |
 | transaction_type | Yes | PAYMENT |
 | transaction_status | Yes | PENDING, COMPLETED |
-| amount | Yes | Positive decimal, two decimal places |
+| amount | Yes | Non-negative decimal, two decimal places |
 | currency | Yes | AUD |
 | order_id | No | Ignored |
 | customer_email | No | Ignored |
@@ -48,7 +48,7 @@ Monetary amounts are expressed in AUD.
 | Settlement Date | No | dd/MM/yyyy |
 | Event Type | Yes | SALE |
 | Event Status | Yes | PENDING, SETTLED |
-| Gross Amount | Yes | Positive integer in cents |
+| Gross Amount | Yes | Non-negative integer in cents |
 | Currency Code | Yes | AUD |
 | Processing Fee | No | Ignored |
 | Net Amount | No | Ignored |

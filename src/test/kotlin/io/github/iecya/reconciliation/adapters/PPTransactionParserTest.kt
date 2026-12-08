@@ -97,6 +97,31 @@ class PPTransactionParserTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = ["Event ID", "Merchant Reference", "Event Date", "Event Type", "Event Status", "Gross Amount", "Currency Code"])
+    fun `GIVEN a PP record missing a required key, WHEN parsed, THEN it retains other data and records a validation error`(column: String) {
+        val sourceRecord = validPPRecord().toMutableMap().apply { remove(column) }
+        val reportId = UUID.randomUUID()
+        val (expected, error) = when (column) {
+            "Event ID" -> expectedValidTransactionRecord(reportId).copy(externalTransactionId = null) to "$column is required"
+            "Merchant Reference" -> expectedValidTransactionRecord(reportId).copy(transactionReference = null) to "$column is required"
+            "Event Date" -> expectedValidTransactionRecord(reportId).copy(transactionDate = null) to
+                "Event Date must be a valid date in dd/MM/yyyy format, received: ''"
+            "Event Type" -> expectedValidTransactionRecord(reportId).copy(transactionType = null) to
+                "Event Type must be one of the following values: [SALE], received: ''"
+            "Event Status" -> expectedValidTransactionRecord(reportId).copy(transactionStatus = null) to
+                "Event Status must be one of the following values: [PENDING, SETTLED], received: ''"
+            "Gross Amount" -> expectedValidTransactionRecord(reportId).copy(transactionAmount = null) to
+                "Gross Amount must be a non-decimal integer, received: ''"
+            "Currency Code" -> expectedValidTransactionRecord(reportId).copy(transactionCurrency = null) to
+                "Currency Code must be one of the following values: [AUD], received: ''"
+            else -> error("Unexpected column: $column")
+        }
+        val actual = parser.parseCSVTransactionRecord(reportId, sourceRecord)
+
+        assertInvalidRecord(expected, actual, error)
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = ["", "31/11/2026", "2026-11-01"])
     fun `GIVEN a valid PP record with an invalid Event Date, WHEN parsed, THEN it retains other data and reports the date error`(invalidDate: String) {
         val sourceRecord = validPPRecord().toMutableMap().apply { this["Event Date"] = invalidDate }

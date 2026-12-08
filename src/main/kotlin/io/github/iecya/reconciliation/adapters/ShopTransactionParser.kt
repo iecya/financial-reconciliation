@@ -19,7 +19,7 @@ class ShopTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): String? {
-        val value = record[column]!!
+        val value = record[column].orEmpty()
         return value.ifEmpty {
             validationErrors.add("$column is required")
             null
@@ -30,7 +30,7 @@ class ShopTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): LocalDate? {
-        val value = record["transaction_date"]!!
+        val value = record["transaction_date"].orEmpty()
         return try {
             LocalDate.parse(value, shopDateFormatter)
         } catch (_: DateTimeParseException) {
@@ -44,7 +44,7 @@ class ShopTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): T? {
-        val value = record[column]!!
+        val value = record[column].orEmpty()
         val enumName = enumEntries<T>().firstOrNull{ it.name == value }
         if (enumName == null) {
             validationErrors.add("$column must be one of the following values: ${enumEntries<T>()}, received: '$value'")
@@ -56,7 +56,7 @@ class ShopTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): Long? {
-        val value = record["amount"]!!
+        val value = record["amount"].orEmpty()
         val formatRegex = """^\d+\.\d{2}$""".toRegex()
         return if (formatRegex.matches(value)) {
             value.replace(".", "").toLongOrNull()

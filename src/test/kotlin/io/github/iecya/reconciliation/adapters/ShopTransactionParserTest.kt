@@ -102,6 +102,31 @@ class ShopTransactionParserTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = ["transaction_id", "payment_reference", "transaction_date", "transaction_type", "transaction_status", "amount", "currency"])
+    fun `GIVEN a SHOP record missing a required key, WHEN parsed, THEN it retains other data and records a validation error`(field: String) {
+        val sourceRecord = validShopRecord().toMutableMap().apply { remove(field) }
+        val reportId = UUID.randomUUID()
+        val (expected, error) = when (field) {
+            "transaction_id" -> expectedValidTransactionRecord(reportId).copy(externalTransactionId = null) to "$field is required"
+            "payment_reference" -> expectedValidTransactionRecord(reportId).copy(transactionReference = null) to "$field is required"
+            "transaction_date" -> expectedValidTransactionRecord(reportId).copy(transactionDate = null) to
+                "transaction_date must be a valid date in yyyy-MM-dd format, received: ''"
+            "transaction_type" -> expectedValidTransactionRecord(reportId).copy(transactionType = null) to
+                "transaction_type must be one of the following values: [PAYMENT], received: ''"
+            "transaction_status" -> expectedValidTransactionRecord(reportId).copy(transactionStatus = null) to
+                "transaction_status must be one of the following values: [PENDING, COMPLETED], received: ''"
+            "amount" -> expectedValidTransactionRecord(reportId).copy(transactionAmount = null) to
+                "amount must be a decimal number with two(2) decimal places, received: ''"
+            "currency" -> expectedValidTransactionRecord(reportId).copy(transactionCurrency = null) to
+                "currency must be one of the following values: [AUD], received: ''"
+            else -> error("Unexpected field: $field")
+        }
+        val actual = parser.parseCSVTransactionRecord(reportId, sourceRecord)
+
+        assertInvalidRecord(expected, actual, error)
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = ["", "2026-11-31", "01/11/2026"])
     fun `GIVEN a valid SHOP record with either an empty or invalid transaction_date, WHEN the parser parses the record, THEN it returns a TransactionRecord with the corresponding field unset and a validation error identifying the error`(invalidDate: String) {
         val sourceRecord = validShopRecord().toMutableMap()

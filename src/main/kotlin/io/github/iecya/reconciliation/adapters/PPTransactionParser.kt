@@ -21,7 +21,7 @@ class PPTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): String? {
-        val value = record[column]!!
+        val value = record[column].orEmpty()
         return value.ifEmpty {
             validationErrors.add("$column is required")
             null
@@ -49,7 +49,7 @@ class PPTransactionParser {
 
     private fun parseEventStatus(record: Map<String, String>, validationErrors: MutableList<String>): TransactionStatus? {
         val column = "Event Status"
-        return when(val value = record[column]!!) {
+        return when(val value = record[column].orEmpty()) {
             "PENDING" -> TransactionStatus.PENDING
             "SETTLED" -> TransactionStatus.COMPLETED
             else -> {
@@ -61,7 +61,7 @@ class PPTransactionParser {
 
     private fun parseEventType(record: Map<String, String>, validationErrors: MutableList<String>): TransactionType? {
         val column = "Event Type"
-        return when(val value = record[column]!!) {
+        return when(val value = record[column].orEmpty()) {
             "SALE" -> TransactionType.PAYMENT
             else -> {
                 validationErrors.add("$column must be one of the following values: [SALE], received: '$value'")
@@ -74,7 +74,7 @@ class PPTransactionParser {
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): Long? {
-        val value = record["Gross Amount"]!!
+        val value = record["Gross Amount"].orEmpty()
         val formatRegex = """^\d+$""".toRegex()
         return if (formatRegex.matches(value)) {
             value.toLongOrNull()
@@ -90,7 +90,7 @@ class PPTransactionParser {
 
     private fun parseCurrencyCode(record: Map<String, String>, validationErrors: MutableList<String>): TransactionCurrency? {
         val column = "Currency Code"
-        return when (val value = record[column]!!) {
+        return when (val value = record[column].orEmpty()) {
             "AUD" -> TransactionCurrency.AUD
             else -> {
                 validationErrors.add(

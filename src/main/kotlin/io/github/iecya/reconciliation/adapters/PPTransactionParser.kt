@@ -16,7 +16,7 @@ enum class PPEventStatus { PENDING, SETTLED }
 class PPTransactionParser {
     private val ppDateFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
 
-    private fun validateNonEmptyString(
+    private fun parseRequiredString(
         column: String,
         record: Map<String, String>,
         validationErrors: MutableList<String>,
@@ -28,7 +28,7 @@ class PPTransactionParser {
         }
     }
 
-    private fun validateDateFormat(
+    private fun parseDate(
         column: String,
         record: Map<String, String>,
         validationErrors: MutableList<String>,
@@ -47,7 +47,7 @@ class PPTransactionParser {
         }
     }
 
-    private fun validateEventStatus(record: Map<String, String>, validationErrors: MutableList<String>): TransactionStatus? {
+    private fun parseEventStatus(record: Map<String, String>, validationErrors: MutableList<String>): TransactionStatus? {
         val column = "Event Status"
         return when(val value = record[column]!!) {
             "PENDING" -> TransactionStatus.PENDING
@@ -59,7 +59,7 @@ class PPTransactionParser {
         }
     }
 
-    private fun validateEventType(record: Map<String, String>, validationErrors: MutableList<String>): TransactionType? {
+    private fun parseEventType(record: Map<String, String>, validationErrors: MutableList<String>): TransactionType? {
         val column = "Event Type"
         return when(val value = record[column]!!) {
             "SALE" -> TransactionType.PAYMENT
@@ -70,7 +70,7 @@ class PPTransactionParser {
         }
     }
 
-    private fun validateGrossAmount(
+    private fun parseGrossAmountInCents(
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): Long? {
@@ -84,7 +84,7 @@ class PPTransactionParser {
         }
     }
 
-    private fun validateCurrencyCode(record: Map<String, String>, validationErrors: MutableList<String>): TransactionCurrency? {
+    private fun parseCurrencyCode(record: Map<String, String>, validationErrors: MutableList<String>): TransactionCurrency? {
         val column = "Currency Code"
         return when (val value = record[column]!!) {
             "AUD" -> TransactionCurrency.AUD
@@ -104,15 +104,15 @@ class PPTransactionParser {
         return TransactionRecord(
             internalRecordId = UUID.randomUUID(),
             sourceReportId = reportId,
-            externalTransactionId = validateNonEmptyString("Event ID", trimmedRecord, validationErrors),
-            transactionReference = validateNonEmptyString("Merchant Reference", trimmedRecord, validationErrors),
+            externalTransactionId = parseRequiredString("Event ID", trimmedRecord, validationErrors),
+            transactionReference = parseRequiredString("Merchant Reference", trimmedRecord, validationErrors),
             financialTransactionId = null,
-            transactionStatus = validateEventStatus(trimmedRecord, validationErrors),
-            transactionDate = validateDateFormat("Event Date", trimmedRecord, validationErrors),
-            transactionProcessingDate = validateDateFormat("Settlement Date", trimmedRecord, validationErrors, true),
-            transactionType = validateEventType(trimmedRecord, validationErrors),
-            transactionAmount = validateGrossAmount(trimmedRecord, validationErrors),
-            transactionCurrency = validateCurrencyCode(trimmedRecord, validationErrors),
+            transactionStatus = parseEventStatus(trimmedRecord, validationErrors),
+            transactionDate = parseDate("Event Date", trimmedRecord, validationErrors),
+            transactionProcessingDate = parseDate("Settlement Date", trimmedRecord, validationErrors, true),
+            transactionType = parseEventType(trimmedRecord, validationErrors),
+            transactionAmount = parseGrossAmountInCents(trimmedRecord, validationErrors),
+            transactionCurrency = parseCurrencyCode(trimmedRecord, validationErrors),
             validationErrors = validationErrors.toList(),
         )
     }

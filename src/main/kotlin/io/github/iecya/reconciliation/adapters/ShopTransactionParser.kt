@@ -14,7 +14,7 @@ import kotlin.enums.enumEntries
 class ShopTransactionParser {
     private val shopDateFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)
 
-    private fun validateNonEmptyString(
+    private fun parseRequiredString(
         column: String,
         record: Map<String, String>,
         validationErrors: MutableList<String>,
@@ -26,7 +26,7 @@ class ShopTransactionParser {
         }
     }
 
-    private fun validateDateFormat(
+    private fun parseDate(
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): LocalDate? {
@@ -39,7 +39,7 @@ class ShopTransactionParser {
         }
     }
 
-    private inline fun <reified T : Enum<T>> validateEnumValue(
+    private inline fun <reified T : Enum<T>> parseEnumValue(
         column: String,
         record: Map<String, String>,
         validationErrors: MutableList<String>,
@@ -52,7 +52,7 @@ class ShopTransactionParser {
         return enumName
     }
 
-    private fun validateAmount(
+    private fun parseAmountInCents(
         record: Map<String, String>,
         validationErrors: MutableList<String>,
     ): Long? {
@@ -73,15 +73,15 @@ class ShopTransactionParser {
         return TransactionRecord(
             internalRecordId = UUID.randomUUID(),
             sourceReportId = reportId,
-            externalTransactionId = validateNonEmptyString("transaction_id", trimmedRecord, validationErrors),
-            transactionReference = validateNonEmptyString("payment_reference", trimmedRecord, validationErrors),
+            externalTransactionId = parseRequiredString("transaction_id", trimmedRecord, validationErrors),
+            transactionReference = parseRequiredString("payment_reference", trimmedRecord, validationErrors),
             financialTransactionId = null,
-            transactionStatus = validateEnumValue<TransactionStatus>("transaction_status", trimmedRecord, validationErrors),
-            transactionDate = validateDateFormat(trimmedRecord, validationErrors),
+            transactionStatus = parseEnumValue<TransactionStatus>("transaction_status", trimmedRecord, validationErrors),
+            transactionDate = parseDate(trimmedRecord, validationErrors),
             transactionProcessingDate = null,
-            transactionType = validateEnumValue<TransactionType>("transaction_type", trimmedRecord, validationErrors),
-            transactionAmount = validateAmount(trimmedRecord, validationErrors),
-            transactionCurrency = validateEnumValue<TransactionCurrency>("currency", trimmedRecord, validationErrors),
+            transactionType = parseEnumValue<TransactionType>("transaction_type", trimmedRecord, validationErrors),
+            transactionAmount = parseAmountInCents(trimmedRecord, validationErrors),
+            transactionCurrency = parseEnumValue<TransactionCurrency>("currency", trimmedRecord, validationErrors),
             validationErrors = validationErrors.toList(),
         )
     }

@@ -2,8 +2,8 @@ package io.github.iecya.reconciliation.adapters
 
 import io.github.iecya.reconciliation.domain.TransactionCurrency
 import io.github.iecya.reconciliation.domain.TransactionRecord
-import io.github.iecya.reconciliation.domain.TransactionStatus
-import io.github.iecya.reconciliation.domain.TransactionType
+import io.github.iecya.reconciliation.domain.TransactionRecordStatus
+import io.github.iecya.reconciliation.domain.TransactionRecordType
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -47,11 +47,11 @@ class PPTransactionParser {
         }
     }
 
-    private fun parseEventStatus(record: Map<String, String>, validationErrors: MutableList<String>): TransactionStatus? {
+    private fun parseEventStatus(record: Map<String, String>, validationErrors: MutableList<String>): TransactionRecordStatus? {
         val column = "Event Status"
         return when(val value = record[column].orEmpty()) {
-            "PENDING" -> TransactionStatus.PENDING
-            "SETTLED" -> TransactionStatus.COMPLETED
+            "PENDING" -> TransactionRecordStatus.PENDING
+            "SETTLED" -> TransactionRecordStatus.COMPLETED
             else -> {
                 validationErrors.add("$column must be one of the following values: [PENDING, SETTLED], received: '$value'")
                 null
@@ -59,10 +59,10 @@ class PPTransactionParser {
         }
     }
 
-    private fun parseEventType(record: Map<String, String>, validationErrors: MutableList<String>): TransactionType? {
+    private fun parseEventType(record: Map<String, String>, validationErrors: MutableList<String>): TransactionRecordType? {
         val column = "Event Type"
         return when(val value = record[column].orEmpty()) {
-            "SALE" -> TransactionType.PAYMENT
+            "SALE" -> TransactionRecordType.PAYMENT
             else -> {
                 validationErrors.add("$column must be one of the following values: [SALE], received: '$value'")
                 null

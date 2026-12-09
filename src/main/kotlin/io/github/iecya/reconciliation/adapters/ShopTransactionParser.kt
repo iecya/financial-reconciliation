@@ -2,8 +2,8 @@ package io.github.iecya.reconciliation.adapters
 
 import io.github.iecya.reconciliation.domain.TransactionCurrency
 import io.github.iecya.reconciliation.domain.TransactionRecord
-import io.github.iecya.reconciliation.domain.TransactionStatus
-import io.github.iecya.reconciliation.domain.TransactionType
+import io.github.iecya.reconciliation.domain.TransactionRecordStatus
+import io.github.iecya.reconciliation.domain.TransactionRecordType
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -80,10 +80,10 @@ class ShopTransactionParser {
             externalTransactionId = parseRequiredString("transaction_id", trimmedRecord, validationErrors),
             transactionReference = parseRequiredString("payment_reference", trimmedRecord, validationErrors),
             financialTransactionId = null,
-            transactionStatus = parseEnumValue<TransactionStatus>("transaction_status", trimmedRecord, validationErrors),
+            transactionStatus = parseEnumValue<TransactionRecordStatus>("transaction_status", trimmedRecord, validationErrors),
             transactionDate = parseDate(trimmedRecord, validationErrors),
             transactionProcessingDate = null,
-            transactionType = parseEnumValue<TransactionType>("transaction_type", trimmedRecord, validationErrors),
+            transactionType = parseEnumValue<TransactionRecordType>("transaction_type", trimmedRecord, validationErrors),
             transactionAmount = parseAmountInCents(trimmedRecord, validationErrors),
             transactionCurrency = parseEnumValue<TransactionCurrency>("currency", trimmedRecord, validationErrors),
             validationErrors = validationErrors.toList(),

@@ -3,22 +3,22 @@ package io.github.iecya.reconciliation.domain
 import java.time.LocalDate
 import java.util.UUID
 
-enum class TransactionType { PAYMENT }
+enum class TransactionRecordType { PAYMENT }
 
 enum class TransactionCurrency { AUD }
 
-enum class TransactionStatus { PENDING, COMPLETED }
+enum class TransactionRecordStatus { PENDING, COMPLETED }
 
 data class TransactionRecord(
-    val internalRecordId: UUID = UUID.randomUUID(),
+    val internalRecordId: UUID,
     val sourceReportId: UUID,
     val externalTransactionId: String?,
     val transactionReference: String?,
     val financialTransactionId: UUID? = null,
-    val transactionStatus: TransactionStatus? = null,
+    val transactionStatus: TransactionRecordStatus? = null,
     val transactionDate: LocalDate? = null,
     val transactionProcessingDate: LocalDate? = null,
-    val transactionType: TransactionType? = null,
+    val transactionType: TransactionRecordType? = null,
     val transactionAmount: Long? = null,
     val transactionCurrency: TransactionCurrency? = null,
     val validationErrors: List<String> = emptyList(),

@@ -2,8 +2,8 @@ package io.github.iecya.reconciliation.adapters
 
 import io.github.iecya.reconciliation.domain.TransactionCurrency
 import io.github.iecya.reconciliation.domain.TransactionRecord
-import io.github.iecya.reconciliation.domain.TransactionStatus
-import io.github.iecya.reconciliation.domain.TransactionType
+import io.github.iecya.reconciliation.domain.TransactionRecordStatus
+import io.github.iecya.reconciliation.domain.TransactionRecordType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -31,12 +31,13 @@ class ShopTransactionParserTest {
     }
 
     private fun expectedValidTransactionRecord(reportId: UUID) = TransactionRecord(
+        internalRecordId = UUID.randomUUID(),
         sourceReportId = reportId,
         externalTransactionId = "SHOP-0001",
         transactionReference = "PAY-10001",
-        transactionStatus = TransactionStatus.COMPLETED,
+        transactionStatus = TransactionRecordStatus.COMPLETED,
         transactionDate = LocalDate.of(2026, 11, 1),
-        transactionType = TransactionType.PAYMENT,
+        transactionType = TransactionRecordType.PAYMENT,
         transactionAmount = 12999L,
         transactionCurrency = TransactionCurrency.AUD,
     )
@@ -59,7 +60,7 @@ class ShopTransactionParserTest {
     )
     fun `GIVEN a valid SHOP record with different valid values, WHEN the parser parses it, THEN it returns the normalised TransactionRecord with no validation errors`(
         paymentReference: String,
-        status: TransactionStatus,
+        status: TransactionRecordStatus,
         amount: String,
         expectedAmount: Long,
     ) {

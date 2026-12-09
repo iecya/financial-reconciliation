@@ -2,8 +2,8 @@ package io.github.iecya.reconciliation.adapters
 
 import io.github.iecya.reconciliation.domain.TransactionCurrency
 import io.github.iecya.reconciliation.domain.TransactionRecord
-import io.github.iecya.reconciliation.domain.TransactionStatus
-import io.github.iecya.reconciliation.domain.TransactionType
+import io.github.iecya.reconciliation.domain.TransactionRecordStatus
+import io.github.iecya.reconciliation.domain.TransactionRecordType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -29,13 +29,14 @@ class PPTransactionParserTest {
     )
 
     private fun expectedValidTransactionRecord(reportId: UUID) = TransactionRecord(
+        internalRecordId = UUID.randomUUID(),
         sourceReportId = reportId,
         externalTransactionId = "EVT-80001",
         transactionReference = "PAY-10001",
-        transactionStatus = TransactionStatus.COMPLETED,
+        transactionStatus = TransactionRecordStatus.COMPLETED,
         transactionDate = LocalDate.of(2026, 11, 1),
         transactionProcessingDate = LocalDate.of(2026, 11, 3),
-        transactionType = TransactionType.PAYMENT,
+        transactionType = TransactionRecordType.PAYMENT,
         transactionAmount = 12999L,
         transactionCurrency = TransactionCurrency.AUD,
     )
@@ -71,8 +72,8 @@ class PPTransactionParserTest {
         val expected = expectedValidTransactionRecord(reportId).copy(
             transactionReference = merchantReference.trim(),
             transactionStatus = when (eventStatus) {
-                PPEventStatus.PENDING -> TransactionStatus.PENDING
-                PPEventStatus.SETTLED -> TransactionStatus.COMPLETED
+                PPEventStatus.PENDING -> TransactionRecordStatus.PENDING
+                PPEventStatus.SETTLED -> TransactionRecordStatus.COMPLETED
             },
             transactionAmount = expectedAmount,
         )

@@ -16,4 +16,6 @@ class InMemoryRepository(): TransactionRepository {
         }
         financialTransactionsLedger[transactionRef] = financialTransactions
     }
+
+    internal fun injectTransaction(transaction: Transaction) = financialTransactionsLedger.put(transaction.transactionReference, mutableListOf(transaction))
 }

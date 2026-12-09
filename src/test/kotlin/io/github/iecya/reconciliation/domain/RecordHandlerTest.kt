@@ -3,11 +3,10 @@ package io.github.iecya.reconciliation.domain
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.LocalDate
 import java.util.UUID
 
 class RecordHandlerTest {
-    private lateinit var transactionRepository: TransactionRepository
+    private lateinit var transactionRepository: InMemoryRepository
     private lateinit var financialTransactionRepository: FinancialTransactionRepository
     private lateinit var recordHandler: RecordHandler
 
@@ -21,17 +20,14 @@ class RecordHandlerTest {
     @Test
     fun `GIVEN a non-existing Financial Transaction, WHEN new SHOP Transaction Record is processed, THEN create new Financial Transaction`() {
         val transactionReference = "PAY-10001"
-        val transactionRecordDate = LocalDate.now()
+        val recordTransactionStatus = RecordTransactionStatus.PENDING
+        val recordAmount = 10_000L
         val record = TransactionRecord(
-            internalRecordId = UUID.randomUUID(),
-            sourceReportId = UUID.randomUUID(),
-            externalTransactionId = "SHOP-0001",
+            source = RecordSource.SHOP,
             transactionReference = transactionReference,
-            transactionStatus = TransactionRecordStatus.PENDING,
-            transactionDate = transactionRecordDate,
-            transactionType = TransactionRecordType.PAYMENT,
-            transactionAmount = 10_000L,
-            transactionCurrency = TransactionCurrency.AUD,
+            transactionStatus = recordTransactionStatus,
+            transactionAmount = recordAmount,
+            transactionCurrency = RecordCurrency.AUD,
         )
 
         recordHandler.handleRecord(record)
@@ -39,7 +35,9 @@ class RecordHandlerTest {
         val expectedTransaction = Transaction(
             financialTransactionId = UUID.randomUUID(),
             transactionReference = transactionReference,
-            transactionStatus = TransactionStatus.PENDING,
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = recordTransactionStatus,
+            shopRecordAmount = recordAmount,
             version = 1,
         )
         val actualTransaction = transactionRepository.loadTransaction(transactionReference)
@@ -53,17 +51,14 @@ class RecordHandlerTest {
     @Test
     fun `GIVEN a non-existing Financial Transaction, WHEN new PP Transaction Record is processed, THEN create new Financial Transaction`() {
         val transactionReference = "PAY-10001"
-        val transactionRecordDate = LocalDate.now()
+        val recordTransactionStatus = RecordTransactionStatus.PENDING
+        val recordAmount = 10_000L
         val record = TransactionRecord(
-            internalRecordId = UUID.randomUUID(),
-            sourceReportId = UUID.randomUUID(),
-            externalTransactionId = "EVT-80001",
+            source = RecordSource.PP,
             transactionReference = transactionReference,
-            transactionStatus = TransactionRecordStatus.PENDING,
-            transactionDate = transactionRecordDate,
-            transactionType = TransactionRecordType.PAYMENT,
-            transactionAmount = 10_000L,
-            transactionCurrency = TransactionCurrency.AUD,
+            transactionStatus = recordTransactionStatus,
+            transactionAmount = recordAmount,
+            transactionCurrency = RecordCurrency.AUD,
         )
 
         recordHandler.handleRecord(record)
@@ -71,7 +66,9 @@ class RecordHandlerTest {
         val expectedTransaction = Transaction(
             financialTransactionId = UUID.randomUUID(),
             transactionReference = transactionReference,
-            transactionStatus = TransactionStatus.PENDING,
+            transactionStatus = TransactionStatus.MISSING,
+            ppRecordStatus = recordTransactionStatus,
+            ppRecordAmount = recordAmount,
             version = 1,
         )
         val actualTransaction = transactionRepository.loadTransaction(transactionReference)
@@ -80,5 +77,89 @@ class RecordHandlerTest {
             expectedTransaction.copy(financialTransactionId = actualTransaction.financialTransactionId),
             actualTransaction
         )
+    }
+
+    @Test
+    fun `GIVEN an existing Financial Transaction with a SHOP record, WHEN processing a matching PP record, THEN reconcile the existing transaction as MATCHED`() {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            version = 1
+        )
+        val ppRecord = TransactionRecord(
+            source = RecordSource.PP,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            version = 2,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppRecord)
+
+        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
+        assertEquals(
+            expectedTransaction,
+            actualTransaction
+        )
+
+    }
+
+    @Test
+    fun `GIVEN an existing Financial Transaction with a PP record, WHEN processing a matching SHOP record, THEN reconcile the existing transaction as MATCHED`() {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MISSING,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            version = 1
+        )
+        val ppRecord = TransactionRecord(
+            source = RecordSource.SHOP,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            version = 2,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppRecord)
+
+        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
+        assertEquals(
+            expectedTransaction,
+            actualTransaction
+        )
+
     }
 }

@@ -10,7 +10,7 @@ Reconciliation status describes the Financial Transaction, not the payment proce
 | `UNMATCHED` | A SHOP record exists, but its PP counterpart is missing. |
 | `MISSING` | A PP record exists, but its SHOP counterpart is missing. |
 | `PENDING` | Both sources have agreeing records, but at least one payment is pending. |
-| `MISMATCH` | Records contain conflicting financial information. |
+| `MISMATCHED` | Records contain conflicting financial information. |
 
 ## Precedence
 

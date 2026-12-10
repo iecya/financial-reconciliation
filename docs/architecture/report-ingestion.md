@@ -41,3 +41,13 @@ Normalisation is performed exclusively for content hashing purposes. The origina
 The original file remains available for subsequent transaction processing and recovery.
 
 Temporary file retention and cleanup are governed by [ADR-001 — Temporary storage and lifecycle of uploaded source reports](../adr/001-temporary-report-storage.md).
+
+## Record Processing and Reconciliation Boundary
+
+The following responsibilities are agreed for the future upstream record-processing workflow; its implementation and exact component boundaries remain deferred.
+
+- Parse and validate source observations, retain invalid records with their validation errors, and convert eligible source records into validated `TransactionRecord` inputs.
+- Detect duplicate source records upstream and determine whether they are eligible for reconciliation. The duplicate identity, persistence and handling rules will be defined during C3, when upstream record processing is implemented. A repeated external transaction identifier alone does not necessarily establish that two observations are duplicates.
+- `RecordHandler` accepts validated, eligible `TransactionRecord` inputs and coordinates reconciliation through the `FinancialTransaction` aggregate. It does not own source-record validation, deduplication or persistence.
+
+Source-record deduplication is distinct from aggregate version creation. A legitimate new source observation may leave reconciliation-relevant aggregate state unchanged. The policy for when to create a new Financial Transaction version and when to perform no state change belongs to evolving reconciliation (C5), not upstream deduplication.

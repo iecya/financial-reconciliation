@@ -13,6 +13,16 @@ class RecordHandlerTest {
     private lateinit var financialTransactionRepository: FinancialTransactionRepository
     private lateinit var recordHandler: RecordHandler
 
+    private fun assertStoredTransactionEquals(expected: Transaction, idIsGenerated: Boolean = false) {
+        val actual = transactionRepository.loadTransaction(expected.transactionReference)
+        val expectedWithId = if (idIsGenerated) {
+            expected.copy(financialTransactionId = actual.financialTransactionId)
+        } else {
+            expected
+        }
+        assertEquals(expectedWithId, actual)
+    }
+
     @BeforeEach
     fun setup() {
         transactionRepository = InMemoryRepository()
@@ -43,12 +53,7 @@ class RecordHandlerTest {
             shopRecordAmount = recordAmount,
             version = 1,
         )
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-
-        assertEquals(
-            expectedTransaction.copy(financialTransactionId = actualTransaction.financialTransactionId),
-            actualTransaction
-        )
+        assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
     }
 
     @ParameterizedTest
@@ -74,12 +79,7 @@ class RecordHandlerTest {
             ppRecordAmount = recordAmount,
             version = 1,
         )
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-
-        assertEquals(
-            expectedTransaction.copy(financialTransactionId = actualTransaction.financialTransactionId),
-            actualTransaction
-        )
+        assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
     }
 
     @Test
@@ -116,9 +116,7 @@ class RecordHandlerTest {
         transactionRepository.injectTransaction(existingTransaction)
         recordHandler.handleRecord(ppPendingRecord)
 
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-
-        assertEquals(expectedTransaction, actualTransaction)
+        assertStoredTransactionEquals(expectedTransaction)
     }
 
     @Test
@@ -155,9 +153,7 @@ class RecordHandlerTest {
         transactionRepository.injectTransaction(existingTransaction)
         recordHandler.handleRecord(ppPendingRecord)
 
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-
-        assertEquals(expectedTransaction, actualTransaction)
+        assertStoredTransactionEquals(expectedTransaction)
     }
 
     @Test
@@ -194,9 +190,7 @@ class RecordHandlerTest {
         transactionRepository.injectTransaction(existingTransaction)
         recordHandler.handleRecord(ppPendingRecord)
 
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-
-        assertEquals(expectedTransaction, actualTransaction)
+        assertStoredTransactionEquals(expectedTransaction)
     }
 
     @Test
@@ -233,11 +227,7 @@ class RecordHandlerTest {
         transactionRepository.injectTransaction(existingTransaction)
         recordHandler.handleRecord(ppRecord)
 
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-        assertEquals(
-            expectedTransaction,
-            actualTransaction
-        )
+        assertStoredTransactionEquals(expectedTransaction)
 
     }
 
@@ -275,11 +265,7 @@ class RecordHandlerTest {
         transactionRepository.injectTransaction(existingTransaction)
         recordHandler.handleRecord(shopRecord)
 
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-        assertEquals(
-            expectedTransaction,
-            actualTransaction
-        )
+        assertStoredTransactionEquals(expectedTransaction)
 
     }
 }

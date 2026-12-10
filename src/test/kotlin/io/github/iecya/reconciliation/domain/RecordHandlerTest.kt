@@ -3,12 +3,26 @@ package io.github.iecya.reconciliation.domain
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 import java.util.UUID
 
 class RecordHandlerTest {
     private lateinit var transactionRepository: InMemoryRepository
     private lateinit var financialTransactionRepository: FinancialTransactionRepository
     private lateinit var recordHandler: RecordHandler
+
+    private fun assertStoredTransactionEquals(expected: Transaction, idIsGenerated: Boolean = false) {
+        val actual = transactionRepository.loadTransaction(expected.transactionReference)
+        val expectedWithId = if (idIsGenerated) {
+            expected.copy(financialTransactionId = actual.financialTransactionId)
+        } else {
+            expected
+        }
+        assertEquals(expectedWithId, actual)
+    }
 
     @BeforeEach
     fun setup() {
@@ -17,10 +31,10 @@ class RecordHandlerTest {
         recordHandler = RecordHandler(financialTransactionRepository)
     }
 
-    @Test
-    fun `GIVEN a non-existing Financial Transaction, WHEN new SHOP Transaction Record is processed, THEN create new Financial Transaction`() {
+    @ParameterizedTest
+    @EnumSource(RecordTransactionStatus::class)
+    fun `GIVEN a non-existing Financial Transaction, WHEN new SHOP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
         val transactionReference = "PAY-10001"
-        val recordTransactionStatus = RecordTransactionStatus.PENDING
         val recordAmount = 10_000L
         val record = TransactionRecord(
             source = RecordSource.SHOP,
@@ -40,18 +54,13 @@ class RecordHandlerTest {
             shopRecordAmount = recordAmount,
             version = 1,
         )
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-
-        assertEquals(
-            expectedTransaction.copy(financialTransactionId = actualTransaction.financialTransactionId),
-            actualTransaction
-        )
+        assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
     }
 
-    @Test
-    fun `GIVEN a non-existing Financial Transaction, WHEN new PP Transaction Record is processed, THEN create new Financial Transaction`() {
+    @ParameterizedTest
+    @EnumSource(RecordTransactionStatus::class)
+    fun `GIVEN a non-existing Financial Transaction, WHEN new PP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
         val transactionReference = "PAY-10001"
-        val recordTransactionStatus = RecordTransactionStatus.PENDING
         val recordAmount = 10_000L
         val record = TransactionRecord(
             source = RecordSource.PP,
@@ -71,11 +80,56 @@ class RecordHandlerTest {
             ppRecordAmount = recordAmount,
             version = 1,
         )
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
+        assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
+    }
 
-        assertEquals(
-            expectedTransaction.copy(financialTransactionId = actualTransaction.financialTransactionId),
-            actualTransaction
+    @ParameterizedTest(name = "{displayName} [SHOP status: {0}, PP status: {1}]")
+    @MethodSource("pendingStatusCases")
+    fun `GIVEN an existing Financial Transaction has a SHOP record, WHEN a matching PP record arrives AND at least one record has transaction status PENDING, THEN reconcile the transaction as PENDING`(
+        shopStatus: RecordTransactionStatus,
+        ppStatus: RecordTransactionStatus,
+    ) {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = shopStatus,
+            shopRecordAmount = transactionAmount,
+            version = 1,
+        )
+        val ppRecord = TransactionRecord(
+            source = RecordSource.PP,
+            transactionReference = transactionReference,
+            transactionStatus = ppStatus,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.PENDING,
+            shopRecordStatus = shopStatus,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = ppStatus,
+            ppRecordAmount = transactionAmount,
+            version = 2,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppRecord)
+
+        assertStoredTransactionEquals(expectedTransaction)
+    }
+
+    companion object {
+        @JvmStatic
+        fun pendingStatusCases() = listOf(
+            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordTransactionStatus.COMPLETED, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.COMPLETED),
         )
     }
 
@@ -113,11 +167,7 @@ class RecordHandlerTest {
         transactionRepository.injectTransaction(existingTransaction)
         recordHandler.handleRecord(ppRecord)
 
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-        assertEquals(
-            expectedTransaction,
-            actualTransaction
-        )
+        assertStoredTransactionEquals(expectedTransaction)
 
     }
 
@@ -155,11 +205,7 @@ class RecordHandlerTest {
         transactionRepository.injectTransaction(existingTransaction)
         recordHandler.handleRecord(shopRecord)
 
-        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
-        assertEquals(
-            expectedTransaction,
-            actualTransaction
-        )
+        assertStoredTransactionEquals(expectedTransaction)
 
     }
 }

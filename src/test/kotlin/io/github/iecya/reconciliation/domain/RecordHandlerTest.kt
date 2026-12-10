@@ -260,4 +260,170 @@ class RecordHandlerTest {
 
     }
 
+    @Test
+    fun `GIVEN an existing Financial Transaction with a COMPLETED SHOP record AND a PENDING PP record, WHEN processing a matching COMPLETED PP record of the same amount, THEN reconcile the existing transaction as MATCHED`() {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.PENDING,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.PENDING,
+            ppRecordAmount = transactionAmount,
+            version = 2
+        )
+        val ppRecord = TransactionRecord(
+            source = RecordSource.PP,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            version = 3,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppRecord)
+
+        val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
+        assertStoredTransactionEquals(expectedTransaction)
+        assertEquals(existingTransaction, previousTransactionVersion)
+    }
+
+    @Test
+    fun `GIVEN an existing Financial Transaction with a COMPLETED SHOP record of amount 10000c AND a PENDING PP record of amount 10000c, WHEN processing a COMPLETED PP record with the same reference and amount 11000c, THEN reconcile the existing transaction as MISMATCHED`() {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val mismatchAmount = 11_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.PENDING,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.PENDING,
+            ppRecordAmount = transactionAmount,
+            version = 2
+        )
+        val ppRecord = TransactionRecord(
+            source = RecordSource.PP,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = mismatchAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MISMATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = mismatchAmount,
+            version = 3,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppRecord)
+
+        val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
+        assertStoredTransactionEquals(expectedTransaction)
+        assertEquals(existingTransaction, previousTransactionVersion)
+    }
+
+    @Test
+    fun `GIVEN an existing Financial Transaction with a MATCHED status, WHEN processing a COMPLETED PP record with the same reference and a different amount, THEN reconcile the existing transaction as MISMATCHED`() {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val mismatchAmount = 11_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            version = 2
+        )
+        val ppRecord = TransactionRecord(
+            source = RecordSource.PP,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = mismatchAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MISMATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = mismatchAmount,
+            version = 3,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppRecord)
+
+        val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
+        assertStoredTransactionEquals(expectedTransaction)
+        assertEquals(existingTransaction, previousTransactionVersion)
+    }
+
+    @Test
+    fun `GIVEN an existing Financial Transaction with a MISMATCHED status, WHEN processing a matching COMPLETED PP record of the same SHOP record amount, THEN reconcile the existing transaction as MATCHED`() {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val mismatchAmount = 11_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MISMATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = mismatchAmount,
+            version = 2
+        )
+        val ppRecord = TransactionRecord(
+            source = RecordSource.PP,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            version = 3,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppRecord)
+
+        val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
+        assertStoredTransactionEquals(expectedTransaction)
+        assertEquals(existingTransaction, previousTransactionVersion)
+    }
 }

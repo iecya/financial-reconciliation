@@ -4,8 +4,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.EnumSource
-import org.junit.jupiter.params.provider.ValueSource
+import org.junit.jupiter.params.provider.MethodSource
 import java.util.UUID
 
 class RecordHandlerTest {
@@ -82,8 +83,12 @@ class RecordHandlerTest {
         assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
     }
 
-    @Test
-    fun `GIVEN an existing Financial Transaction with a SHOP record of status PENDING, WHEN processing a matching PP record of status PENDING, THEN reconcile the existing transaction from UNMATCHED to PENDING`() {
+    @ParameterizedTest(name = "{displayName} [SHOP status: {0}, PP status: {1}]")
+    @MethodSource("pendingStatusCases")
+    fun `GIVEN an existing Financial Transaction has a SHOP record, WHEN a matching PP record arrives AND at least one record has transaction status PENDING, THEN reconcile the transaction as PENDING`(
+        shopStatus: RecordTransactionStatus,
+        ppStatus: RecordTransactionStatus,
+    ) {
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -91,14 +96,14 @@ class RecordHandlerTest {
             financialTransactionId = transactionId,
             transactionReference = transactionReference,
             transactionStatus = TransactionStatus.UNMATCHED,
-            shopRecordStatus = RecordTransactionStatus.PENDING,
+            shopRecordStatus = shopStatus,
             shopRecordAmount = transactionAmount,
             version = 1,
         )
-        val ppPendingRecord = TransactionRecord(
+        val ppRecord = TransactionRecord(
             source = RecordSource.PP,
             transactionReference = transactionReference,
-            transactionStatus = RecordTransactionStatus.PENDING,
+            transactionStatus = ppStatus,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
         )
@@ -106,91 +111,26 @@ class RecordHandlerTest {
             financialTransactionId = transactionId,
             transactionReference = transactionReference,
             transactionStatus = TransactionStatus.PENDING,
-            shopRecordStatus = RecordTransactionStatus.PENDING,
+            shopRecordStatus = shopStatus,
             shopRecordAmount = transactionAmount,
-            ppRecordStatus = RecordTransactionStatus.PENDING,
+            ppRecordStatus = ppStatus,
             ppRecordAmount = transactionAmount,
             version = 2,
         )
 
         transactionRepository.injectTransaction(existingTransaction)
-        recordHandler.handleRecord(ppPendingRecord)
+        recordHandler.handleRecord(ppRecord)
 
         assertStoredTransactionEquals(expectedTransaction)
     }
 
-    @Test
-    fun `GIVEN an existing Financial Transaction with a SHOP record of status COMPLETED, WHEN processing a matching PP record of status PENDING, THEN reconcile the existing transaction from UNMATCHED to PENDING`() {
-        val transactionReference = "PAY-10001"
-        val transactionId = UUID.randomUUID()
-        val transactionAmount = 10_000L
-        val existingTransaction = Transaction(
-            financialTransactionId = transactionId,
-            transactionReference = transactionReference,
-            transactionStatus = TransactionStatus.UNMATCHED,
-            shopRecordStatus = RecordTransactionStatus.COMPLETED,
-            shopRecordAmount = transactionAmount,
-            version = 1,
+    companion object {
+        @JvmStatic
+        fun pendingStatusCases() = listOf(
+            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordTransactionStatus.COMPLETED, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.COMPLETED),
         )
-        val ppPendingRecord = TransactionRecord(
-            source = RecordSource.PP,
-            transactionReference = transactionReference,
-            transactionStatus = RecordTransactionStatus.PENDING,
-            transactionAmount = transactionAmount,
-            transactionCurrency = RecordCurrency.AUD,
-        )
-        val expectedTransaction = Transaction(
-            financialTransactionId = transactionId,
-            transactionReference = transactionReference,
-            transactionStatus = TransactionStatus.PENDING,
-            shopRecordStatus = RecordTransactionStatus.COMPLETED,
-            shopRecordAmount = transactionAmount,
-            ppRecordStatus = RecordTransactionStatus.PENDING,
-            ppRecordAmount = transactionAmount,
-            version = 2,
-        )
-
-        transactionRepository.injectTransaction(existingTransaction)
-        recordHandler.handleRecord(ppPendingRecord)
-
-        assertStoredTransactionEquals(expectedTransaction)
-    }
-
-    @Test
-    fun `GIVEN an existing Financial Transaction with a SHOP record of status PENDING, WHEN processing a matching PP record of status COMPLETED, THEN reconcile the existing transaction from UNMATCHED to PENDING`() {
-        val transactionReference = "PAY-10001"
-        val transactionId = UUID.randomUUID()
-        val transactionAmount = 10_000L
-        val existingTransaction = Transaction(
-            financialTransactionId = transactionId,
-            transactionReference = transactionReference,
-            transactionStatus = TransactionStatus.UNMATCHED,
-            shopRecordStatus = RecordTransactionStatus.PENDING,
-            shopRecordAmount = transactionAmount,
-            version = 1,
-        )
-        val ppPendingRecord = TransactionRecord(
-            source = RecordSource.PP,
-            transactionReference = transactionReference,
-            transactionStatus = RecordTransactionStatus.COMPLETED,
-            transactionAmount = transactionAmount,
-            transactionCurrency = RecordCurrency.AUD,
-        )
-        val expectedTransaction = Transaction(
-            financialTransactionId = transactionId,
-            transactionReference = transactionReference,
-            transactionStatus = TransactionStatus.PENDING,
-            shopRecordStatus = RecordTransactionStatus.PENDING,
-            shopRecordAmount = transactionAmount,
-            ppRecordStatus = RecordTransactionStatus.COMPLETED,
-            ppRecordAmount = transactionAmount,
-            version = 2,
-        )
-
-        transactionRepository.injectTransaction(existingTransaction)
-        recordHandler.handleRecord(ppPendingRecord)
-
-        assertStoredTransactionEquals(expectedTransaction)
     }
 
     @Test

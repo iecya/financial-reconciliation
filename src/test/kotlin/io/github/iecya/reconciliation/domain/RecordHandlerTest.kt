@@ -14,6 +14,23 @@ class RecordHandlerTest {
     private lateinit var financialTransactionRepository: FinancialTransactionRepository
     private lateinit var recordHandler: RecordHandler
 
+    companion object {
+        @JvmStatic
+        fun pendingStatusCases() = listOf(
+            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordTransactionStatus.COMPLETED, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.COMPLETED),
+        )
+
+        @JvmStatic
+        fun mismatchedStatusCases() = listOf(
+            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordTransactionStatus.COMPLETED, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.COMPLETED),
+            Arguments.of(RecordTransactionStatus.COMPLETED, RecordTransactionStatus.COMPLETED),
+        )
+    }
+
     private fun assertStoredTransactionEquals(expected: Transaction, idIsGenerated: Boolean = false) {
         val actual = transactionRepository.loadTransaction(expected.transactionReference)
         val expectedWithId = if (idIsGenerated) {
@@ -124,15 +141,6 @@ class RecordHandlerTest {
         assertStoredTransactionEquals(expectedTransaction)
     }
 
-    companion object {
-        @JvmStatic
-        fun pendingStatusCases() = listOf(
-            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.PENDING),
-            Arguments.of(RecordTransactionStatus.COMPLETED, RecordTransactionStatus.PENDING),
-            Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.COMPLETED),
-        )
-    }
-
     @Test
     fun `GIVEN an existing Financial Transaction with a SHOP record, WHEN processing a matching PP record, THEN reconcile the existing transaction as MATCHED`() {
         val transactionReference = "PAY-10001"
@@ -208,4 +216,48 @@ class RecordHandlerTest {
         assertStoredTransactionEquals(expectedTransaction)
 
     }
+
+    @ParameterizedTest(name = "{displayName} [SHOP status: {0}, PP status: {1}]")
+    @MethodSource("mismatchedStatusCases")
+    fun `GIVEN an existing Financial Transaction has a SHOP record, WHEN a PP record with a different amount arrives, THEN reconcile the transaction as MISMATCHED`(
+        shopStatus: RecordTransactionStatus,
+        ppStatus: RecordTransactionStatus,
+    ) {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val shopRecordAmount = 10_000L
+        val ppRecordAmount = 11_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = shopStatus,
+            shopRecordAmount = shopRecordAmount,
+            version = 1,
+        )
+        val ppRecord = TransactionRecord(
+            source = RecordSource.PP,
+            transactionReference = transactionReference,
+            transactionStatus = ppStatus,
+            transactionAmount = ppRecordAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MISMATCHED,
+            shopRecordStatus = shopStatus,
+            shopRecordAmount = shopRecordAmount,
+            ppRecordStatus = ppStatus,
+            ppRecordAmount = ppRecordAmount,
+            version = 2,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppRecord)
+
+        assertStoredTransactionEquals(expectedTransaction)
+
+    }
+
 }

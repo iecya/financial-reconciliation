@@ -134,7 +134,7 @@ class RecordHandlerTest {
             ppRecordAmount = transactionAmount,
             version = 1
         )
-        val ppRecord = TransactionRecord(
+        val shopRecord = TransactionRecord(
             source = RecordSource.SHOP,
             transactionReference = transactionReference,
             transactionStatus = RecordTransactionStatus.COMPLETED,
@@ -153,7 +153,7 @@ class RecordHandlerTest {
         )
 
         transactionRepository.injectTransaction(existingTransaction)
-        recordHandler.handleRecord(ppRecord)
+        recordHandler.handleRecord(shopRecord)
 
         val actualTransaction = transactionRepository.loadTransaction(transactionReference)
         assertEquals(

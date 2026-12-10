@@ -1,9 +1,10 @@
 package io.github.iecya.reconciliation.adapters
 
-import io.github.iecya.reconciliation.domain.TransactionCurrency
-import io.github.iecya.reconciliation.domain.TransactionRecord
-import io.github.iecya.reconciliation.domain.TransactionRecordStatus
-import io.github.iecya.reconciliation.domain.TransactionRecordType
+import io.github.iecya.reconciliation.domain.RecordCurrency
+import io.github.iecya.reconciliation.domain.RecordSource
+import io.github.iecya.reconciliation.domain.RecordTransactionStatus
+import io.github.iecya.reconciliation.domain.RecordType
+import io.github.iecya.reconciliation.domain.SourceRecord
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -70,22 +71,23 @@ class ShopTransactionParser {
         }
     }
 
-    fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): TransactionRecord {
+    fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): SourceRecord {
         val validationErrors = mutableListOf<String>()
         val trimmedRecord = record.mapValues { (_, value) -> value.trim() }
 
-        return TransactionRecord(
+        return SourceRecord(
             internalRecordId = UUID.randomUUID(),
             sourceReportId = reportId,
+            source = RecordSource.SHOP,
             externalTransactionId = parseRequiredString("transaction_id", trimmedRecord, validationErrors),
             transactionReference = parseRequiredString("payment_reference", trimmedRecord, validationErrors),
             financialTransactionId = null,
-            transactionStatus = parseEnumValue<TransactionRecordStatus>("transaction_status", trimmedRecord, validationErrors),
+            transactionStatus = parseEnumValue<RecordTransactionStatus>("transaction_status", trimmedRecord, validationErrors),
             transactionDate = parseDate(trimmedRecord, validationErrors),
             transactionProcessingDate = null,
-            transactionType = parseEnumValue<TransactionRecordType>("transaction_type", trimmedRecord, validationErrors),
+            transactionType = parseEnumValue<RecordType>("transaction_type", trimmedRecord, validationErrors),
             transactionAmount = parseAmountInCents(trimmedRecord, validationErrors),
-            transactionCurrency = parseEnumValue<TransactionCurrency>("currency", trimmedRecord, validationErrors),
+            transactionCurrency = parseEnumValue<RecordCurrency>("currency", trimmedRecord, validationErrors),
             validationErrors = validationErrors.toList(),
         )
     }

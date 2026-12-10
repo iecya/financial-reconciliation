@@ -1,9 +1,10 @@
 package io.github.iecya.reconciliation.adapters
 
-import io.github.iecya.reconciliation.domain.TransactionCurrency
-import io.github.iecya.reconciliation.domain.TransactionRecord
-import io.github.iecya.reconciliation.domain.TransactionRecordStatus
-import io.github.iecya.reconciliation.domain.TransactionRecordType
+import io.github.iecya.reconciliation.domain.RecordCurrency
+import io.github.iecya.reconciliation.domain.RecordSource
+import io.github.iecya.reconciliation.domain.RecordTransactionStatus
+import io.github.iecya.reconciliation.domain.RecordType
+import io.github.iecya.reconciliation.domain.SourceRecord
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -47,11 +48,11 @@ class PPTransactionParser {
         }
     }
 
-    private fun parseEventStatus(record: Map<String, String>, validationErrors: MutableList<String>): TransactionRecordStatus? {
+    private fun parseEventStatus(record: Map<String, String>, validationErrors: MutableList<String>): RecordTransactionStatus? {
         val column = "Event Status"
         return when(val value = record[column].orEmpty()) {
-            "PENDING" -> TransactionRecordStatus.PENDING
-            "SETTLED" -> TransactionRecordStatus.COMPLETED
+            "PENDING" -> RecordTransactionStatus.PENDING
+            "SETTLED" -> RecordTransactionStatus.COMPLETED
             else -> {
                 validationErrors.add("$column must be one of the following values: [PENDING, SETTLED], received: '$value'")
                 null
@@ -59,10 +60,10 @@ class PPTransactionParser {
         }
     }
 
-    private fun parseEventType(record: Map<String, String>, validationErrors: MutableList<String>): TransactionRecordType? {
+    private fun parseEventType(record: Map<String, String>, validationErrors: MutableList<String>): RecordType? {
         val column = "Event Type"
         return when(val value = record[column].orEmpty()) {
-            "SALE" -> TransactionRecordType.PAYMENT
+            "SALE" -> RecordType.PAYMENT
             else -> {
                 validationErrors.add("$column must be one of the following values: [SALE], received: '$value'")
                 null
@@ -88,10 +89,10 @@ class PPTransactionParser {
         }
     }
 
-    private fun parseCurrencyCode(record: Map<String, String>, validationErrors: MutableList<String>): TransactionCurrency? {
+    private fun parseCurrencyCode(record: Map<String, String>, validationErrors: MutableList<String>): RecordCurrency? {
         val column = "Currency Code"
         return when (val value = record[column].orEmpty()) {
-            "AUD" -> TransactionCurrency.AUD
+            "AUD" -> RecordCurrency.AUD
             else -> {
                 validationErrors.add(
                     "$column must be one of the following values: [AUD], received: '$value'"
@@ -101,13 +102,14 @@ class PPTransactionParser {
         }
     }
 
-    fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): TransactionRecord {
+    fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): SourceRecord {
         val validationErrors = mutableListOf<String>()
         val trimmedRecord = record.mapValues { (_, value) -> value.trim() }
 
-        return TransactionRecord(
+        return SourceRecord(
             internalRecordId = UUID.randomUUID(),
             sourceReportId = reportId,
+            source = RecordSource.PP,
             externalTransactionId = parseRequiredString("Event ID", trimmedRecord, validationErrors),
             transactionReference = parseRequiredString("Merchant Reference", trimmedRecord, validationErrors),
             financialTransactionId = null,

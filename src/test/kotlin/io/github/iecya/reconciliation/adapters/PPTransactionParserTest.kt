@@ -1,9 +1,10 @@
 package io.github.iecya.reconciliation.adapters
 
-import io.github.iecya.reconciliation.domain.TransactionCurrency
-import io.github.iecya.reconciliation.domain.TransactionRecord
-import io.github.iecya.reconciliation.domain.TransactionRecordStatus
-import io.github.iecya.reconciliation.domain.TransactionRecordType
+import io.github.iecya.reconciliation.domain.RecordCurrency
+import io.github.iecya.reconciliation.domain.RecordSource
+import io.github.iecya.reconciliation.domain.SourceRecord
+import io.github.iecya.reconciliation.domain.RecordTransactionStatus
+import io.github.iecya.reconciliation.domain.RecordType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -28,22 +29,23 @@ class PPTransactionParserTest {
         "Net Amount" to "12649",
     )
 
-    private fun expectedValidTransactionRecord(reportId: UUID) = TransactionRecord(
+    private fun expectedValidTransactionRecord(reportId: UUID) = SourceRecord(
         internalRecordId = UUID.randomUUID(),
         sourceReportId = reportId,
+        source = RecordSource.PP,
         externalTransactionId = "EVT-80001",
         transactionReference = "PAY-10001",
-        transactionStatus = TransactionRecordStatus.COMPLETED,
+        transactionStatus = RecordTransactionStatus.COMPLETED,
         transactionDate = LocalDate.of(2026, 11, 1),
         transactionProcessingDate = LocalDate.of(2026, 11, 3),
-        transactionType = TransactionRecordType.PAYMENT,
+        transactionType = RecordType.PAYMENT,
         transactionAmount = 12999L,
-        transactionCurrency = TransactionCurrency.AUD,
+        transactionCurrency = RecordCurrency.AUD,
     )
 
     private fun assertInvalidRecord(
-        expected: TransactionRecord,
-        actual: TransactionRecord,
+        expected: SourceRecord,
+        actual: SourceRecord,
         expectedError: String,
     ) {
         assertEquals(
@@ -72,8 +74,8 @@ class PPTransactionParserTest {
         val expected = expectedValidTransactionRecord(reportId).copy(
             transactionReference = merchantReference.trim(),
             transactionStatus = when (eventStatus) {
-                PPEventStatus.PENDING -> TransactionRecordStatus.PENDING
-                PPEventStatus.SETTLED -> TransactionRecordStatus.COMPLETED
+                PPEventStatus.PENDING -> RecordTransactionStatus.PENDING
+                PPEventStatus.SETTLED -> RecordTransactionStatus.COMPLETED
             },
             transactionAmount = expectedAmount,
         )

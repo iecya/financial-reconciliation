@@ -3,6 +3,9 @@ package io.github.iecya.reconciliation.domain
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.util.UUID
 
 class RecordHandlerTest {
@@ -17,10 +20,10 @@ class RecordHandlerTest {
         recordHandler = RecordHandler(financialTransactionRepository)
     }
 
-    @Test
-    fun `GIVEN a non-existing Financial Transaction, WHEN new SHOP Transaction Record is processed, THEN create new Financial Transaction`() {
+    @ParameterizedTest
+    @EnumSource(RecordTransactionStatus::class)
+    fun `GIVEN a non-existing Financial Transaction, WHEN new SHOP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
         val transactionReference = "PAY-10001"
-        val recordTransactionStatus = RecordTransactionStatus.PENDING
         val recordAmount = 10_000L
         val record = TransactionRecord(
             source = RecordSource.SHOP,
@@ -48,10 +51,10 @@ class RecordHandlerTest {
         )
     }
 
-    @Test
-    fun `GIVEN a non-existing Financial Transaction, WHEN new PP Transaction Record is processed, THEN create new Financial Transaction`() {
+    @ParameterizedTest
+    @EnumSource(RecordTransactionStatus::class)
+    fun `GIVEN a non-existing Financial Transaction, WHEN new PP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
         val transactionReference = "PAY-10001"
-        val recordTransactionStatus = RecordTransactionStatus.PENDING
         val recordAmount = 10_000L
         val record = TransactionRecord(
             source = RecordSource.PP,

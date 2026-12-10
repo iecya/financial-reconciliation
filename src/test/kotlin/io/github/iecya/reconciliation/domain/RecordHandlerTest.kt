@@ -122,6 +122,45 @@ class RecordHandlerTest {
     }
 
     @Test
+    fun `GIVEN an existing Financial Transaction with a SHOP record of status COMPLETED, WHEN processing a matching PP record of status PENDING, THEN reconcile the existing transaction from UNMATCHED to PENDING`() {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            version = 1,
+        )
+        val ppPendingRecord = TransactionRecord(
+            source = RecordSource.PP,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.PENDING,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+        val expectedTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.PENDING,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.PENDING,
+            ppRecordAmount = transactionAmount,
+            version = 2,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(ppPendingRecord)
+
+        val actualTransaction = transactionRepository.loadTransaction(transactionReference)
+
+        assertEquals(expectedTransaction, actualTransaction)
+    }
+
+    @Test
     fun `GIVEN an existing Financial Transaction with a SHOP record, WHEN processing a matching PP record, THEN reconcile the existing transaction as MATCHED`() {
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()

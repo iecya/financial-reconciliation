@@ -7,6 +7,11 @@ class InMemoryRepository(): TransactionRepository {
         return financialTransactionsLedger[transactionReference]?.last() ?: throw TransactionNotFoundException(transactionReference)
     }
 
+    override fun loadTransactionVersion(transactionReference: String, version: Int): Transaction {
+        val transactions = financialTransactionsLedger[transactionReference] ?: throw TransactionNotFoundException(transactionReference)
+        return transactions.firstOrNull { it.version == version } ?: throw TransactionNotFoundException(transactionReference)
+    }
+
     override fun saveTransactions(transactions: List<Transaction>) {
         if (transactions.isEmpty()) return
         val transactionRef = transactions.first().transactionReference

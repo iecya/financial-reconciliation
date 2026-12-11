@@ -54,7 +54,7 @@ Other eligible observations replace the reporting source's status and amount, pr
 
 The first accepted observation produces version 1. Each accepted update currently creates the next immutable snapshot with the same aggregate UUID and reference. Previous snapshots remain available by reference and version. The aggregate is reconstructed directly from its latest snapshot rather than replaying historical events; these are state snapshots, not an event-sourced log of domain events.
 
-Unchanged reconciliation information is assumed to be excluded upstream by future deduplication (C3). The engine does not currently suppress identical eligible updates itself. This assumption must be revisited when duplicate identity and eligibility rules are defined.
+Unchanged reconciliation information is assumed to be excluded upstream by future upstream deduplication. The engine does not currently suppress identical eligible updates itself. This assumption must be revisited when duplicate identity and eligibility rules are defined.
 
 ## Boundaries and deferred work
 
@@ -64,4 +64,4 @@ PostgreSQL integration, transaction/concurrency controls, timestamp ordering, hi
 
 ## Verification
 
-RecordHandler tests exercise the engine through its repository boundary, covering creation, matching, missing counterparts, pending payments, amount discrepancies, payment progression, corrections and status regression. Accepted updates are checked for identity, full source state and version progression; C5 tests also verify previous snapshots remain unchanged and regressions do not create a new version.
+RecordHandler tests exercise the engine through its repository boundary, covering creation, matching, missing counterparts, pending payments, amount discrepancies, payment progression, corrections and status regression. Accepted updates are checked for identity, full source state and version progression; Update and regression tests also verify previous snapshots remain unchanged and regressions do not create a new version.

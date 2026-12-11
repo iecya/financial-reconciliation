@@ -426,4 +426,133 @@ class RecordHandlerTest {
         assertStoredTransactionEquals(expectedTransaction)
         assertEquals(existingTransaction, previousTransactionVersion)
     }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
+    fun `GIVEN an existing Financial Transaction with a MATCHED status, WHEN processing a matching PENDING record of the amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            version = 2
+        )
+        val newPendingRecord = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.PENDING,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(newPendingRecord)
+
+        val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
+        assertStoredTransactionEquals(existingTransaction)
+        assertEquals(existingTransaction, previousTransactionVersion)
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
+    fun `GIVEN an existing PENDING Financial Transaction with a PENDING record AND a COMPLETED record, WHEN processing a PENDING record for the same source of the COMPLETED record with the same amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.PENDING,
+            shopRecordStatus = if (source == RecordSource.SHOP) RecordTransactionStatus.COMPLETED else RecordTransactionStatus.PENDING,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = if (source == RecordSource.PP) RecordTransactionStatus.COMPLETED else RecordTransactionStatus.PENDING,
+            ppRecordAmount = transactionAmount,
+            version = 2
+        )
+        val newPendingRecord = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.PENDING,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(newPendingRecord)
+
+        val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
+        assertStoredTransactionEquals(existingTransaction)
+        assertEquals(existingTransaction, previousTransactionVersion)
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
+    fun `GIVEN an existing MATCHED Financial Transaction, WHEN processing a PENDING record with a different amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            version = 2
+        )
+        val newPendingRecord = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.PENDING,
+            transactionAmount = 11_000L,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(newPendingRecord)
+
+        val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
+        assertStoredTransactionEquals(existingTransaction)
+        assertEquals(existingTransaction, previousTransactionVersion)
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
+    fun `GIVEN an existing MISMATCHED Financial Transaction with all COMPLETED records, WHEN processing a PENDING record with a matching amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val mismatchAmount = 11_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MISMATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = if(source == RecordSource.SHOP) mismatchAmount else transactionAmount,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = if(source == RecordSource.PP) mismatchAmount else transactionAmount,
+            version = 2
+        )
+        val newPendingRecord = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.PENDING,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(newPendingRecord)
+
+        val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
+        assertStoredTransactionEquals(existingTransaction)
+        assertEquals(existingTransaction, previousTransactionVersion)
+    }
 }

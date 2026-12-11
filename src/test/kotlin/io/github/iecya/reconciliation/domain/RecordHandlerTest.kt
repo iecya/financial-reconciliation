@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import java.time.LocalDate
 import java.util.UUID
 
 class RecordHandlerTest {
@@ -51,6 +52,8 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordTransactionStatus::class)
     fun `GIVEN a non-existing Financial Transaction, WHEN new SHOP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val recordAmount = 10_000L
         val record = TransactionRecord(
@@ -59,6 +62,7 @@ class RecordHandlerTest {
             transactionStatus = recordTransactionStatus,
             transactionAmount = recordAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = shopTransactionDate,
         )
 
         recordHandler.handleRecord(record)
@@ -69,6 +73,7 @@ class RecordHandlerTest {
             transactionStatus = TransactionStatus.UNMATCHED,
             shopRecordStatus = recordTransactionStatus,
             shopRecordAmount = recordAmount,
+            shopRecordTransactionDate = shopTransactionDate,
             version = 1,
         )
         assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
@@ -77,6 +82,8 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordTransactionStatus::class)
     fun `GIVEN a non-existing Financial Transaction, WHEN new PP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val recordAmount = 10_000L
         val record = TransactionRecord(
@@ -85,6 +92,7 @@ class RecordHandlerTest {
             transactionStatus = recordTransactionStatus,
             transactionAmount = recordAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = ppTransactionDate,
         )
 
         recordHandler.handleRecord(record)
@@ -95,6 +103,7 @@ class RecordHandlerTest {
             transactionStatus = TransactionStatus.MISSING,
             ppRecordStatus = recordTransactionStatus,
             ppRecordAmount = recordAmount,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 1,
         )
         assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
@@ -106,6 +115,8 @@ class RecordHandlerTest {
         shopStatus: RecordTransactionStatus,
         ppStatus: RecordTransactionStatus,
     ) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -115,6 +126,7 @@ class RecordHandlerTest {
             transactionStatus = TransactionStatus.UNMATCHED,
             shopRecordStatus = shopStatus,
             shopRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
             version = 1,
         )
         val ppRecord = TransactionRecord(
@@ -123,6 +135,7 @@ class RecordHandlerTest {
             transactionStatus = ppStatus,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = ppTransactionDate,
         )
         val expectedTransaction = Transaction(
             financialTransactionId = transactionId,
@@ -132,6 +145,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = ppStatus,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2,
         )
 
@@ -143,6 +158,8 @@ class RecordHandlerTest {
 
     @Test
     fun `GIVEN an existing Financial Transaction with a SHOP record, WHEN processing a matching PP record, THEN reconcile the existing transaction as MATCHED`() {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -152,6 +169,7 @@ class RecordHandlerTest {
             transactionStatus = TransactionStatus.UNMATCHED,
             shopRecordStatus = RecordTransactionStatus.COMPLETED,
             shopRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
             version = 1
         )
         val ppRecord = TransactionRecord(
@@ -160,6 +178,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.COMPLETED,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = ppTransactionDate,
         )
         val expectedTransaction = Transaction(
             financialTransactionId = transactionId,
@@ -169,6 +188,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2,
         )
 
@@ -181,6 +202,8 @@ class RecordHandlerTest {
 
     @Test
     fun `GIVEN an existing Financial Transaction with a PP record, WHEN processing a matching SHOP record, THEN reconcile the existing transaction as MATCHED`() {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -190,6 +213,7 @@ class RecordHandlerTest {
             transactionStatus = TransactionStatus.MISSING,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = transactionAmount,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 1
         )
         val shopRecord = TransactionRecord(
@@ -198,6 +222,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.COMPLETED,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = shopTransactionDate,
         )
         val expectedTransaction = Transaction(
             financialTransactionId = transactionId,
@@ -207,6 +232,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2,
         )
 
@@ -223,6 +250,8 @@ class RecordHandlerTest {
         shopStatus: RecordTransactionStatus,
         ppStatus: RecordTransactionStatus,
     ) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val shopRecordAmount = 10_000L
@@ -233,6 +262,7 @@ class RecordHandlerTest {
             transactionStatus = TransactionStatus.UNMATCHED,
             shopRecordStatus = shopStatus,
             shopRecordAmount = shopRecordAmount,
+            shopRecordTransactionDate = shopTransactionDate,
             version = 1,
         )
         val ppRecord = TransactionRecord(
@@ -241,6 +271,7 @@ class RecordHandlerTest {
             transactionStatus = ppStatus,
             transactionAmount = ppRecordAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = ppTransactionDate,
         )
         val expectedTransaction = Transaction(
             financialTransactionId = transactionId,
@@ -250,6 +281,8 @@ class RecordHandlerTest {
             shopRecordAmount = shopRecordAmount,
             ppRecordStatus = ppStatus,
             ppRecordAmount = ppRecordAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2,
         )
 
@@ -262,6 +295,8 @@ class RecordHandlerTest {
 
     @Test
     fun `GIVEN an existing Financial Transaction with a COMPLETED SHOP record AND a PENDING PP record, WHEN processing a matching COMPLETED PP record of the same amount, THEN reconcile the existing transaction as MATCHED`() {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -273,6 +308,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.PENDING,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2
         )
         val ppRecord = TransactionRecord(
@@ -281,6 +318,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.COMPLETED,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = ppTransactionDate,
         )
         val expectedTransaction = Transaction(
             financialTransactionId = transactionId,
@@ -290,6 +328,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 3,
         )
 
@@ -303,6 +343,8 @@ class RecordHandlerTest {
 
     @Test
     fun `GIVEN an existing Financial Transaction with a COMPLETED SHOP record of amount 10000c AND a PENDING PP record of amount 10000c, WHEN processing a COMPLETED PP record with the same reference and amount 11000c, THEN reconcile the existing transaction as MISMATCHED`() {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -315,6 +357,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.PENDING,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2
         )
         val ppRecord = TransactionRecord(
@@ -323,6 +367,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.COMPLETED,
             transactionAmount = mismatchAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = ppTransactionDate,
         )
         val expectedTransaction = Transaction(
             financialTransactionId = transactionId,
@@ -332,6 +377,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = mismatchAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 3,
         )
 
@@ -345,6 +392,8 @@ class RecordHandlerTest {
 
     @Test
     fun `GIVEN an existing Financial Transaction with a MATCHED status, WHEN processing a COMPLETED PP record with the same reference and a different amount, THEN reconcile the existing transaction as MISMATCHED`() {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -357,6 +406,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2
         )
         val ppRecord = TransactionRecord(
@@ -365,6 +416,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.COMPLETED,
             transactionAmount = mismatchAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = ppTransactionDate,
         )
         val expectedTransaction = Transaction(
             financialTransactionId = transactionId,
@@ -374,6 +426,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = mismatchAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 3,
         )
 
@@ -387,6 +441,8 @@ class RecordHandlerTest {
 
     @Test
     fun `GIVEN an existing Financial Transaction with a MISMATCHED status, WHEN processing a matching COMPLETED PP record of the same SHOP record amount, THEN reconcile the existing transaction as MATCHED`() {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -399,6 +455,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = mismatchAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2
         )
         val ppRecord = TransactionRecord(
@@ -407,6 +465,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.COMPLETED,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = ppTransactionDate,
         )
         val expectedTransaction = Transaction(
             financialTransactionId = transactionId,
@@ -416,6 +475,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 3,
         )
 
@@ -430,6 +491,8 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordSource::class)
     fun `GIVEN an existing Financial Transaction with a MATCHED status, WHEN processing a matching PENDING record of the amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -441,6 +504,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2
         )
         val newPendingRecord = TransactionRecord(
@@ -449,6 +514,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.PENDING,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = if (source == RecordSource.SHOP) shopTransactionDate else ppTransactionDate,
         )
 
         transactionRepository.injectTransaction(existingTransaction)
@@ -462,6 +528,8 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordSource::class)
     fun `GIVEN an existing PENDING Financial Transaction with a PENDING record AND a COMPLETED record, WHEN processing a PENDING record for the same source of the COMPLETED record with the same amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -473,6 +541,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = if (source == RecordSource.PP) RecordTransactionStatus.COMPLETED else RecordTransactionStatus.PENDING,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2
         )
         val newPendingRecord = TransactionRecord(
@@ -481,6 +551,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.PENDING,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = if (source == RecordSource.SHOP) shopTransactionDate else ppTransactionDate,
         )
 
         transactionRepository.injectTransaction(existingTransaction)
@@ -494,6 +565,8 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordSource::class)
     fun `GIVEN an existing MATCHED Financial Transaction, WHEN processing a PENDING record with a different amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -505,6 +578,8 @@ class RecordHandlerTest {
             shopRecordAmount = transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2
         )
         val newPendingRecord = TransactionRecord(
@@ -513,6 +588,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.PENDING,
             transactionAmount = 11_000L,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = if (source == RecordSource.SHOP) shopTransactionDate else ppTransactionDate,
         )
 
         transactionRepository.injectTransaction(existingTransaction)
@@ -526,6 +602,8 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordSource::class)
     fun `GIVEN an existing MISMATCHED Financial Transaction with all COMPLETED records, WHEN processing a PENDING record with a matching amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
@@ -538,6 +616,8 @@ class RecordHandlerTest {
             shopRecordAmount = if(source == RecordSource.SHOP) mismatchAmount else transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = if(source == RecordSource.PP) mismatchAmount else transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordTransactionDate = ppTransactionDate,
             version = 2
         )
         val newPendingRecord = TransactionRecord(
@@ -546,6 +626,7 @@ class RecordHandlerTest {
             transactionStatus = RecordTransactionStatus.PENDING,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
+            transactionDate = if (source == RecordSource.SHOP) shopTransactionDate else ppTransactionDate,
         )
 
         transactionRepository.injectTransaction(existingTransaction)

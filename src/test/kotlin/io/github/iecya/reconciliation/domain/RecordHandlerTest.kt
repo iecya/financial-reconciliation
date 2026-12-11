@@ -468,7 +468,7 @@ class RecordHandlerTest {
         val existingTransaction = Transaction(
             financialTransactionId = transactionId,
             transactionReference = transactionReference,
-            transactionStatus = TransactionStatus.MATCHED,
+            transactionStatus = TransactionStatus.PENDING,
             shopRecordStatus = if (source == RecordSource.SHOP) RecordTransactionStatus.COMPLETED else RecordTransactionStatus.PENDING,
             shopRecordAmount = transactionAmount,
             ppRecordStatus = if (source == RecordSource.PP) RecordTransactionStatus.COMPLETED else RecordTransactionStatus.PENDING,
@@ -493,14 +493,14 @@ class RecordHandlerTest {
 
     @ParameterizedTest
     @EnumSource(RecordSource::class)
-    fun `GIVEN an existing MATCHED Financial Transaction with a PENDING record AND a COMPLETED record, WHEN processing a PENDING record for the same source of the COMPLETED record with a different amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
+    fun `GIVEN an existing PENDING Financial Transaction with a PENDING record AND a COMPLETED record, WHEN processing a PENDING record for the same source of the COMPLETED record with a different amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
         val existingTransaction = Transaction(
             financialTransactionId = transactionId,
             transactionReference = transactionReference,
-            transactionStatus = TransactionStatus.MATCHED,
+            transactionStatus = TransactionStatus.PENDING,
             shopRecordStatus = if (source == RecordSource.SHOP) RecordTransactionStatus.COMPLETED else RecordTransactionStatus.PENDING,
             shopRecordAmount = transactionAmount,
             ppRecordStatus = if (source == RecordSource.PP) RecordTransactionStatus.COMPLETED else RecordTransactionStatus.PENDING,
@@ -529,14 +529,15 @@ class RecordHandlerTest {
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
         val transactionAmount = 10_000L
+        val mismatchAmount = 11_000L
         val existingTransaction = Transaction(
             financialTransactionId = transactionId,
             transactionReference = transactionReference,
             transactionStatus = TransactionStatus.MISMATCHED,
             shopRecordStatus = RecordTransactionStatus.COMPLETED,
-            shopRecordAmount = transactionAmount,
+            shopRecordAmount = if(source == RecordSource.SHOP) mismatchAmount else transactionAmount,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
-            ppRecordAmount = 11_000L,
+            ppRecordAmount = if(source == RecordSource.PP) mismatchAmount else transactionAmount,
             version = 2
         )
         val newPendingRecord = TransactionRecord(

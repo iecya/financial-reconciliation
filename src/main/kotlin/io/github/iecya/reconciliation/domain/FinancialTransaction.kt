@@ -10,6 +10,7 @@ class FinancialTransaction(private val transactionReference: String) {
     private var shopRecordAmount: Long? = null
     private var ppRecordStatus: RecordTransactionStatus? = null
     private var ppRecordAmount: Long? = null
+    private var processRecord = true
     private val pendingTransactions = mutableListOf<Transaction>()
 
     internal fun load(transaction: Transaction): FinancialTransaction = this.apply(transaction)
@@ -54,6 +55,10 @@ class FinancialTransaction(private val transactionReference: String) {
     private fun updateRecords(record: TransactionRecord) {
         when (record.source) {
             RecordSource.PP -> {
+                if (record.transactionStatus == RecordTransactionStatus.PENDING && this.ppRecordStatus == RecordTransactionStatus.COMPLETED) {
+                    this.processRecord = false
+                    return
+                }
                 this.ppRecordStatus = record.transactionStatus
                 this.ppRecordAmount = record.transactionAmount
             }
@@ -66,6 +71,7 @@ class FinancialTransaction(private val transactionReference: String) {
 
     internal fun update(record: TransactionRecord) {
         updateRecords(record)
+        if (!this.processRecord) return
         updateTransactionStatus()
         val transaction = Transaction(
             financialTransactionId = this.transactionId,

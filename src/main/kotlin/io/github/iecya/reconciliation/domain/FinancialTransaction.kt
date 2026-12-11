@@ -1,5 +1,6 @@
 package io.github.iecya.reconciliation.domain
 
+import java.time.LocalDate
 import java.util.UUID
 
 class FinancialTransaction(private val transactionReference: String) {
@@ -8,8 +9,10 @@ class FinancialTransaction(private val transactionReference: String) {
     private lateinit var status: TransactionStatus
     private var shopRecordStatus: RecordTransactionStatus? = null
     private var shopRecordAmount: Long? = null
+    private var shopRecordTransactionDate: LocalDate? = null
     private var ppRecordStatus: RecordTransactionStatus? = null
     private var ppRecordAmount: Long? = null
+    private var ppRecordTransactionDate: LocalDate? = null
     private val pendingTransactions = mutableListOf<Transaction>()
 
     internal fun load(transaction: Transaction): FinancialTransaction = this.apply(transaction)
@@ -19,8 +22,10 @@ class FinancialTransaction(private val transactionReference: String) {
         this.status = transaction.transactionStatus
         this.shopRecordStatus = transaction.shopRecordStatus
         this.shopRecordAmount = transaction.shopRecordAmount
+        this.shopRecordTransactionDate = transaction.shopRecordTransactionDate
         this.ppRecordStatus = transaction.ppRecordStatus
         this.ppRecordAmount = transaction.ppRecordAmount
+        this.ppRecordTransactionDate = transaction.ppRecordTransactionDate
         this.version = transaction.version
         return this
     }
@@ -60,11 +65,13 @@ class FinancialTransaction(private val transactionReference: String) {
                 if (isStatusRegression(this.ppRecordStatus, record)) return false
                 this.ppRecordStatus = record.transactionStatus
                 this.ppRecordAmount = record.transactionAmount
+                this.ppRecordTransactionDate = record.transactionDate
             }
             RecordSource.SHOP -> {
                 if (isStatusRegression(this.shopRecordStatus, record)) return false
                 this.shopRecordStatus = record.transactionStatus
                 this.shopRecordAmount = record.transactionAmount
+                this.shopRecordTransactionDate = record.transactionDate
             }
         }
         return true
@@ -79,10 +86,11 @@ class FinancialTransaction(private val transactionReference: String) {
             transactionStatus = this.status,
             shopRecordStatus = this.shopRecordStatus,
             shopRecordAmount = this.shopRecordAmount,
+            shopRecordTransactionDate = this.shopRecordTransactionDate,
             ppRecordStatus = this.ppRecordStatus,
             ppRecordAmount = this.ppRecordAmount,
+            ppRecordTransactionDate = this.ppRecordTransactionDate,
             version = this.version + 1,
-
         )
 
         this.processTransaction(transaction)

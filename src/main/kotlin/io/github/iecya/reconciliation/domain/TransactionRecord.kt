@@ -1,7 +1,6 @@
 package io.github.iecya.reconciliation.domain
 
 import java.time.LocalDate
-import java.util.UUID
 
 enum class RecordType { PAYMENT }
 
@@ -17,4 +16,5 @@ data class TransactionRecord(
     val transactionStatus: RecordTransactionStatus,
     val transactionAmount: Long,
     val transactionCurrency: RecordCurrency,
+    val transactionDate: LocalDate,
 )

@@ -63,6 +63,10 @@ class FinancialTransaction(private val transactionReference: String) {
                 this.ppRecordAmount = record.transactionAmount
             }
             RecordSource.SHOP -> {
+                if (record.transactionStatus == RecordTransactionStatus.PENDING && this.shopRecordStatus == RecordTransactionStatus.COMPLETED) {
+                    this.processRecord = false
+                    return
+                }
                 this.shopRecordStatus = record.transactionStatus
                 this.shopRecordAmount = record.transactionAmount
             }

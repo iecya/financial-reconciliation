@@ -17,4 +17,6 @@ Reconciliation status describes the Financial Transaction, not the payment proce
 - Missing counterparts take precedence over source-reported pending status.
 - Where both counterparts exist, discrepancies take precedence over pending settlement.
 
-Detailed transition rules, including legitimate source-reported transaction updates, remain to be specified.
+## Source updates
+
+A subsequent PENDING observation cannot replace a COMPLETED observation from the same source, even if its amount differs. Other eligible updates are accepted in processing order and may introduce or resolve discrepancies. See [Reconciliation Engine Architecture](architecture/reconciliation-engine.md) for versioning and update rules.

@@ -1,7 +1,10 @@
 package io.github.iecya.reconciliation.domain
 
-class InMemoryRepository(): TransactionRepository {
+import java.time.LocalDate
+
+class InMemoryRepository(): TransactionRepository, ReportTransactionRepository {
     private val financialTransactionsLedger = mutableMapOf<String, MutableList<Transaction>>()
+    private val reportTransactionsLedger = mutableListOf<ReportTransaction>()
 
     override fun loadTransaction(transactionReference: String): Transaction {
         return financialTransactionsLedger[transactionReference]?.last() ?: throw TransactionNotFoundException(transactionReference)
@@ -22,5 +25,12 @@ class InMemoryRepository(): TransactionRepository {
         financialTransactionsLedger[transactionRef] = financialTransactions
     }
 
+    override fun loadReportTransactions(startDate: LocalDate, endDate: LocalDate): List<ReportTransaction> {
+        return reportTransactionsLedger.filter { it.transactionDate in startDate..endDate }
+    }
+
     internal fun injectTransaction(transaction: Transaction) = financialTransactionsLedger.put(transaction.transactionReference, mutableListOf(transaction))
+    internal fun injectReportTransactions(transactions: List<ReportTransaction>) {
+        reportTransactionsLedger.addAll(transactions)
+    }
 }

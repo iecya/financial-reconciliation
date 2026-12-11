@@ -10,7 +10,6 @@ class FinancialTransaction(private val transactionReference: String) {
     private var shopRecordAmount: Long? = null
     private var ppRecordStatus: RecordTransactionStatus? = null
     private var ppRecordAmount: Long? = null
-    private var processRecord = true
     private val pendingTransactions = mutableListOf<Transaction>()
 
     internal fun load(transaction: Transaction): FinancialTransaction = this.apply(transaction)
@@ -52,30 +51,27 @@ class FinancialTransaction(private val transactionReference: String) {
         }
     }
 
-    private fun updateRecords(record: TransactionRecord) {
+    private fun isStatusRegression(currentStatus: RecordTransactionStatus?, record: TransactionRecord): Boolean =
+        record.transactionStatus == RecordTransactionStatus.PENDING && currentStatus == RecordTransactionStatus.COMPLETED
+
+    private fun updateRecords(record: TransactionRecord): Boolean {
         when (record.source) {
             RecordSource.PP -> {
-                if (record.transactionStatus == RecordTransactionStatus.PENDING && this.ppRecordStatus == RecordTransactionStatus.COMPLETED) {
-                    this.processRecord = false
-                    return
-                }
+                if (isStatusRegression(this.ppRecordStatus, record)) return false
                 this.ppRecordStatus = record.transactionStatus
                 this.ppRecordAmount = record.transactionAmount
             }
             RecordSource.SHOP -> {
-                if (record.transactionStatus == RecordTransactionStatus.PENDING && this.shopRecordStatus == RecordTransactionStatus.COMPLETED) {
-                    this.processRecord = false
-                    return
-                }
+                if (isStatusRegression(this.shopRecordStatus, record)) return false
                 this.shopRecordStatus = record.transactionStatus
                 this.shopRecordAmount = record.transactionAmount
             }
         }
+        return true
     }
 
     internal fun update(record: TransactionRecord) {
-        updateRecords(record)
-        if (!this.processRecord) return
+        if (!updateRecords(record)) return
         updateTransactionStatus()
         val transaction = Transaction(
             financialTransactionId = this.transactionId,

@@ -13,6 +13,7 @@ class ReconciliationReportGenerator(
     private var financialSummary: FinancialSummary = FinancialSummary(
         shopTotalAmount = 0L,
         ppTotalAmount = 0L,
+        totalDifference = 0L,
         totalReconciledAmount = 0L,
         totalUnmatchedAmount = 0L,
         totalMissingAmount = 0L,
@@ -45,7 +46,6 @@ class ReconciliationReportGenerator(
                     financialSummary = financialSummary.copy(
                         totalShopMismatchedAmount = financialSummary.totalShopMismatchedAmount + shopAmount,
                         totalPPMismatchedAmount = financialSummary.totalPPMismatchedAmount + ppAmount,
-                        totalMismatchedDifference = financialSummary.totalMismatchedDifference + (shopAmount - ppAmount),
                     )
                 }
                 TransactionStatus.PENDING -> financialSummary = financialSummary.copy(
@@ -53,6 +53,10 @@ class ReconciliationReportGenerator(
                 )
             }
         }
+        financialSummary = financialSummary.copy(
+            totalDifference = financialSummary.shopTotalAmount - financialSummary.ppTotalAmount,
+            totalMismatchedDifference = financialSummary.totalShopMismatchedAmount - financialSummary.totalPPMismatchedAmount,
+        )
     }
 
     internal fun generate(transactions: List<ReportTransaction>): ReconciliationReport {

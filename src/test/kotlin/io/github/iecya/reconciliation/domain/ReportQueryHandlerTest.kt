@@ -72,6 +72,7 @@ class ReportQueryHandlerTest {
             financialSummary = FinancialSummary(
                 shopTotalAmount = 127_532L,
                 ppTotalAmount = 112_632L,
+                totalDifference = 14_900L,
                 totalReconciledAmount = 54_493L,
                 totalUnmatchedAmount = 25_650L,
                 totalPendingAmount = 19_994L,

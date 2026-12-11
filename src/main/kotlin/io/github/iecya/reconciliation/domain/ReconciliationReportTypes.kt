@@ -7,6 +7,7 @@ import java.util.UUID
 data class FinancialSummary(
     val shopTotalAmount: Long,
     val ppTotalAmount: Long,
+    val totalDifference: Long,
     val totalReconciledAmount: Long,
     val totalUnmatchedAmount: Long,
     val totalMissingAmount: Long,

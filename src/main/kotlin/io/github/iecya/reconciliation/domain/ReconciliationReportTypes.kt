@@ -37,5 +37,6 @@ data class ReportMetadata(
 data class ReconciliationReport(
     val metadata: ReportMetadata,
     val financialSummary: FinancialSummary,
-    val countTotals: CountTotals
+    val countTotals: CountTotals,
+    val transactions: List<ReportTransaction>
 )

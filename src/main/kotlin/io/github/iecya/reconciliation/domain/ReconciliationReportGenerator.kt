@@ -103,6 +103,7 @@ class ReconciliationReportGenerator(
             ),
             financialSummary = financialSummary,
             countTotals = countTotals,
+            transactions = transactions,
         )
     }
 }

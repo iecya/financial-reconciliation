@@ -56,7 +56,7 @@ class ReportQueryHandlerTest {
     }
 
     @Test
-    fun `GIVEN existing transactions, WHEN a Reconciliation Report is requested, THEN a report is generated with its metadata and financial summary `() {
+    fun `GIVEN existing transactions, WHEN a Reconciliation Report is requested, THEN a report is generated with its metadata, financial summary and count totals`() {
         val startDate = LocalDate.parse("2026-11-01")
         val endDate = LocalDate.parse("2026-11-30")
         val reportName = "test-reconciliation-report-${UUID.randomUUID()}"
@@ -80,6 +80,14 @@ class ReportQueryHandlerTest {
                 totalShopMismatchedAmount = 27_395L,
                 totalPPMismatchedAmount = 26_895L,
                 totalMismatchedDifference = 500L,
+            ),
+            countTotals = CountTotals(
+                transactionCount = 12,
+                matchedTransactionCount = 5,
+                unmatchedTransactionCount = 2,
+                pendingTransactionCount = 2,
+                missingTransactionCount = 1,
+                mismatchedTransactionCount = 2
             )
         )
 

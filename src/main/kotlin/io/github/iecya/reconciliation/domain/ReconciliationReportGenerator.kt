@@ -32,11 +32,10 @@ class ReconciliationReportGenerator(
         mismatchedTransactionCount = 0
     )
 
-    private fun validateCountTotals(): Boolean {
+    private fun validateCountTotals() {
         val processedTransactionsCount = countTotals.matchedTransactionCount + countTotals.unmatchedTransactionCount + countTotals.pendingTransactionCount + countTotals.missingTransactionCount + countTotals.mismatchedTransactionCount
         val isTransactionCountValid = countTotals.transactionCount == processedTransactionsCount
         if (!isTransactionCountValid) throw InvalidTransactionCountException(reportId, expectedCount = countTotals.transactionCount, actualCount = processedTransactionsCount)
-        return true
     }
 
     private fun processTransactions(transactions: List<ReportTransaction>) {

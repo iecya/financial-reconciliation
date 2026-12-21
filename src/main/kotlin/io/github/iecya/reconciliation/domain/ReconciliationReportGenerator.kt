@@ -32,13 +32,19 @@ class ReconciliationReportGenerator(
         mismatchedTransactionCount = 0
     )
 
+    private fun validateCountTotals(): Boolean {
+        val processedTransactionsCount = countTotals.matchedTransactionCount + countTotals.unmatchedTransactionCount + countTotals.pendingTransactionCount + countTotals.missingTransactionCount + countTotals.mismatchedTransactionCount
+        val isTransactionCountValid = countTotals.transactionCount == processedTransactionsCount
+        if (!isTransactionCountValid) throw InvalidTransactionCountException(reportId, expectedCount = countTotals.transactionCount, actualCount = processedTransactionsCount)
+        return true
+    }
+
     private fun processTransactions(transactions: List<ReportTransaction>) {
         transactions.forEach { transaction ->
             financialSummary = financialSummary.copy(
                 shopTotalAmount = financialSummary.shopTotalAmount + (transaction.shopRecordAmount ?: 0L),
                 ppTotalAmount = financialSummary.ppTotalAmount + (transaction.ppRecordAmount ?: 0L),
             )
-            countTotals = countTotals.copy(transactionCount = countTotals.transactionCount + 1)
 
             when (transaction.transactionStatus) {
                 TransactionStatus.MATCHED -> {
@@ -82,10 +88,12 @@ class ReconciliationReportGenerator(
             totalDifference = financialSummary.shopTotalAmount - financialSummary.ppTotalAmount,
             totalMismatchedDifference = financialSummary.totalShopMismatchedAmount - financialSummary.totalPPMismatchedAmount,
         )
+        countTotals = countTotals.copy(transactionCount = transactions.size.toLong())
     }
 
     internal fun generate(transactions: List<ReportTransaction>): ReconciliationReport {
         processTransactions(transactions)
+        validateCountTotals()
         return ReconciliationReport(
             metadata = ReportMetadata(
                 reportId = reportId,

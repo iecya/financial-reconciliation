@@ -49,10 +49,20 @@ private val INSERT_FINANCIAL_TRANSACTION_VERSION_SQL = """
 """.trimIndent()
 
 private val SELECT_LATEST_FINANCIAL_TRANSACTION_SQL = """
+    SELECT ft.transaction_reference, ftv.*
+    FROM financial_transaction_versions ftv
+    JOIN financial_transactions ft ON ft.financial_transaction_id = ftv.financial_transaction_id
+    WHERE ft.transaction_reference = ?
+    ORDER BY ftv.version DESC
+    LIMIT 1
+""".trimIndent()
+
+private val SELECT_FINANCIAL_TRANSACTION_VERSION_SQL = """
     SELECT ft.transaction_reference, ftv.* 
     FROM financial_transaction_versions ftv
     JOIN financial_transactions ft ON ft.financial_transaction_id = ftv.financial_transaction_id
     WHERE ft.transaction_reference = ?
+    AND ftv.version = ?
     ORDER BY ftv.version DESC
     LIMIT 1
 """.trimIndent()
@@ -72,7 +82,17 @@ class PostgresqlRepository(private val dataSource: DataSource): TransactionRepos
     }
 
     override fun loadTransactionVersion(transactionReference: String, version: Int): Transaction {
-        TODO("Not yet implemented")
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(SELECT_FINANCIAL_TRANSACTION_VERSION_SQL).use { statement ->
+                statement.setString(1, transactionReference)
+                statement.setInt(2, version)
+                statement.executeQuery().use { resultSet ->
+                    if (!resultSet.next()) throw TransactionNotFoundException(transactionReference)
+                    return this.resultSetToTransaction(resultSet)
+                }
+            }
+
+        }
     }
 
     override fun saveTransactions(transactions: List<Transaction>) {

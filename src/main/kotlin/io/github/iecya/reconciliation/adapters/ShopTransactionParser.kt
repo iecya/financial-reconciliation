@@ -5,6 +5,7 @@ import io.github.iecya.reconciliation.domain.RecordSource
 import io.github.iecya.reconciliation.domain.RecordTransactionStatus
 import io.github.iecya.reconciliation.domain.RecordType
 import io.github.iecya.reconciliation.domain.SourceRecord
+import io.github.iecya.reconciliation.domain.SourceReportParser
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -12,7 +13,7 @@ import java.time.format.ResolverStyle
 import java.util.UUID
 import kotlin.enums.enumEntries
 
-class ShopTransactionParser {
+class ShopTransactionParser : SourceReportParser {
     private val shopDateFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)
 
     private fun parseRequiredString(
@@ -71,7 +72,7 @@ class ShopTransactionParser {
         }
     }
 
-    fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): SourceRecord {
+    override fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): SourceRecord {
         val validationErrors = mutableListOf<String>()
         val trimmedRecord = record.mapValues { (_, value) -> value.trim() }
 

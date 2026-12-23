@@ -74,6 +74,71 @@ class PostgresqlRepositoryTest {
     }
 
     @Test
+    fun `GIVEN a persisted first version of a Financial Transaction, WHEN a subsequent eligible record is reconciled and its next snapshot is saved, THEN retrieval by reference returns the highest version`() {
+        val firstVersion = Transaction(
+            financialTransactionId = UUID.randomUUID(),
+            transactionReference = "PAY-10002",
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = 10_000L,
+            shopRecordTransactionDate = LocalDate.of(2026, 11, 10),
+            version = 1,
+        )
+        val secondVersion = firstVersion.copy(
+            transactionStatus = TransactionStatus.MATCHED,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = 10_000L,
+            ppRecordTransactionDate = LocalDate.of(2026, 11, 10),
+            version = 2,
+        )
+
+        repository.saveTransactions(listOf(firstVersion))
+        repository.saveTransactions(listOf(secondVersion))
+
+        val result = repository.loadTransaction(firstVersion.transactionReference)
+        val savedVersionCount = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM financial_transaction_versions WHERE financial_transaction_id = ?",
+            Int::class.java,
+            firstVersion.financialTransactionId,
+        )
+
+        assertEquals(2, savedVersionCount)
+        assertEquals(secondVersion, result)
+    }
+
+    @Test
+    fun `GIVEN a Financial Transaction with multiple persisted versions, WHEN a specific earlier version is requested, THEN its original source information status and version are returned unchanged and its original created_at is retained in storage`() {
+        val firstVersion = validTransaction().copy(transactionReference = "PAY-HISTORY-10001")
+        val secondVersion = firstVersion.copy(
+            transactionStatus = TransactionStatus.PENDING,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = 10_000L,
+            ppRecordTransactionDate = LocalDate.of(2026, 11, 11),
+            version = 2,
+        )
+        repository.saveTransactions(listOf(firstVersion))
+        val originalCreatedAt = jdbcTemplate.queryForObject(
+            "SELECT created_at FROM financial_transaction_versions WHERE financial_transaction_id = ? AND version = ?",
+            { rs, _ -> rs.getTimestamp("created_at").toInstant() },
+            firstVersion.financialTransactionId,
+            firstVersion.version,
+        )
+
+        repository.saveTransactions(listOf(secondVersion))
+
+        val result = repository.loadTransactionVersion(firstVersion.transactionReference, firstVersion.version)
+        val retainedCreatedAt = jdbcTemplate.queryForObject(
+            "SELECT created_at FROM financial_transaction_versions WHERE financial_transaction_id = ? AND version = ?",
+            { rs, _ -> rs.getTimestamp("created_at").toInstant() },
+            firstVersion.financialTransactionId,
+            firstVersion.version,
+        )
+
+        assertEquals(firstVersion, result)
+        assertEquals(originalCreatedAt, retainedCreatedAt)
+    }
+
+    @Test
     fun `GIVEN a reference that has never been stored, WHEN loadTransaction is called, THEN TransactionNotFoundException is thrown`() {
         val transactionReference = "PAY-NEVER-STORED"
 

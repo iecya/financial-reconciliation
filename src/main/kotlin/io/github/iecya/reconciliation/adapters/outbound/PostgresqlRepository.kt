@@ -104,19 +104,19 @@ class PostgresqlRepository(private val dataSource: DataSource): TransactionRepos
                     }
                 } catch (e: Exception) {
                     connection.rollback()
-                    println(e.message)
                     if (e is FinancialTransactionIdentityConflictException) throw e
-                    with(e.message!!) {
+                    e.message?.let { message ->
                         when {
-                            contains("financial_transaction_version_pk") -> throw ConcurrencyViolationException(transaction)
-                            contains("financial_transaction_id_fk") -> throw FinancialTransactionNotFoundException(transaction.financialTransactionId)
-                            contains("chk_financial_transaction_version") -> throw InvalidTransactionVersionException(transaction)
-                            contains("chk_shop_record") -> throw InvalidSourceRecordException("SHOP", transaction)
-                            contains("chk_pp_record") -> throw InvalidSourceRecordException("PP", transaction)
-                            contains("financial_transactions_transaction_reference_check") -> throw InvalidTransactionReferenceException(transaction)
-                            contains("chk_at_least_one_source_record") -> throw MissingSourceRecordException(transaction)
+                            message.contains("financial_transaction_version_pk") -> throw ConcurrencyViolationException(transaction)
+                            message.contains("financial_transaction_id_fk") -> throw FinancialTransactionNotFoundException(transaction.financialTransactionId)
+                            message.contains("chk_financial_transaction_version") -> throw InvalidTransactionVersionException(transaction)
+                            message.contains("chk_shop_record") -> throw InvalidSourceRecordException("SHOP", transaction)
+                            message.contains("chk_pp_record") -> throw InvalidSourceRecordException("PP", transaction)
+                            message.contains("financial_transactions_transaction_reference_check") -> throw InvalidTransactionReferenceException(transaction)
+                            message.contains("chk_at_least_one_source_record") -> throw MissingSourceRecordException(transaction)
+                            else -> throw e
                         }
-                    }
+                    } ?: throw e
                 }
             }
             connection.commit()

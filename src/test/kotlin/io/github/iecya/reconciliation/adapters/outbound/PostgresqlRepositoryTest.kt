@@ -1,11 +1,13 @@
 package io.github.iecya.reconciliation.adapters.outbound
 
 import io.github.iecya.reconciliation.domain.RecordTransactionStatus
+import io.github.iecya.reconciliation.domain.FinancialTransactionIdentityConflictException
 import io.github.iecya.reconciliation.domain.Transaction
 import io.github.iecya.reconciliation.domain.TransactionStatus
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
@@ -59,6 +61,30 @@ class PostgresqlRepositoryTest {
 
         val result = repository.loadTransaction(transactionReference)
         assertEquals(transaction, result)
+    }
+
+}
+    @Test
+    fun `GIVEN a transaction reference already belongs to a different id, WHEN a transaction with that reference and a new id is saved, THEN an identity conflict is thrown`() {
+        val transactionReference = "PAY-10003"
+        val existingTransaction = Transaction(
+            financialTransactionId = UUID.randomUUID(),
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = RecordTransactionStatus.PENDING,
+            shopRecordAmount = 10_000L,
+            shopRecordTransactionDate = LocalDate.of(2026, 11, 10),
+            version = 1,
+        )
+        val conflictingTransaction = existingTransaction.copy(
+            financialTransactionId = UUID.randomUUID(),
+        )
+
+        repository.saveTransactions(listOf(existingTransaction))
+
+        assertThrows<FinancialTransactionIdentityConflictException> {
+            repository.saveTransactions(listOf(conflictingTransaction))
+        }
     }
 
 }

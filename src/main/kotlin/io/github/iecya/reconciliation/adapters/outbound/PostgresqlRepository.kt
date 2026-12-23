@@ -15,7 +15,15 @@ import javax.sql.DataSource
 private val INSERT_FINANCIAL_TRANSACTION_SQL = """
     INSERT INTO financial_transactions (financial_transaction_id, transaction_reference)
     VALUES (?, ?)
-    ON CONFLICT (transaction_reference) DO NOTHING
+    ON CONFLICT DO NOTHING
+""".trimIndent()
+
+private val FINANCIAL_TRANSACTION_PAIR_EXISTS_SQL = """
+    SELECT EXISTS (
+        SELECT 1
+        FROM financial_transactions
+        WHERE financial_transaction_id = ? AND transaction_reference = ?
+    )
 """.trimIndent()
 
 private val INSERT_FINANCIAL_TRANSACTION_VERSION_SQL = """
@@ -69,6 +77,19 @@ class PostgresqlRepository(private val dataSource: DataSource): TransactionRepos
                         statement.setObject(1, transaction.financialTransactionId)
                         statement.setString(2, transaction.transactionReference)
                         statement.executeUpdate()
+                    }
+                    val pairExists = connection.prepareStatement(FINANCIAL_TRANSACTION_PAIR_EXISTS_SQL).use { statement ->
+                        statement.setObject(1, transaction.financialTransactionId)
+                        statement.setString(2, transaction.transactionReference)
+                        statement.executeQuery().use { resultSet ->
+                            resultSet.next() && resultSet.getBoolean(1)
+                        }
+                    }
+                    if (!pairExists) {
+                        throw FinancialTransactionIdentityConflictException(
+                            transaction.financialTransactionId,
+                            transaction.transactionReference
+                        )
                     }
                     connection.prepareStatement(INSERT_FINANCIAL_TRANSACTION_VERSION_SQL).use { statement ->
                         this.transactionToVersionSQL(transaction, statement)

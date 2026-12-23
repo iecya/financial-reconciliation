@@ -79,7 +79,7 @@ class PostgresqlRepositoryTest {
             financialTransactionId = UUID.randomUUID(),
             transactionReference = "PAY-10002",
             transactionStatus = TransactionStatus.UNMATCHED,
-            shopRecordStatus = RecordTransactionStatus.PENDING,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
             shopRecordAmount = 10_000L,
             shopRecordTransactionDate = LocalDate.of(2026, 11, 10),
             version = 1,
@@ -112,7 +112,7 @@ class PostgresqlRepositoryTest {
     fun `GIVEN a Financial Transaction with multiple persisted versions, WHEN a specific earlier version is requested, THEN its original source information status and version are returned unchanged and its original created_at is retained in storage`() {
         val firstVersion = validTransaction().copy(transactionReference = "PAY-HISTORY-10001")
         val secondVersion = firstVersion.copy(
-            transactionStatus = TransactionStatus.MATCHED,
+            transactionStatus = TransactionStatus.PENDING,
             ppRecordStatus = RecordTransactionStatus.COMPLETED,
             ppRecordAmount = 10_000L,
             ppRecordTransactionDate = LocalDate.of(2026, 11, 11),

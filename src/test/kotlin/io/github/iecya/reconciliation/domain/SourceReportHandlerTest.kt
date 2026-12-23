@@ -3,6 +3,7 @@ package io.github.iecya.reconciliation.domain
 import io.github.iecya.reconciliation.adapters.outbound.ReportContentHasher
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -51,5 +52,29 @@ class SourceReportHandlerTest {
         assertEquals(receivedAt, savedReport.receivedAt)
         assertEquals(SourceReportStatus.RECEIVED, savedReport.status)
         assertNotNull(savedReport.internalId)
+    }
+
+    @Test
+    fun `GIVEN a received SHOP report missing required columns, WHEN the handler prepares and registers it, THEN the report is rejected with the missing columns as the validation reason`() {
+        val filepath = tempDirectory.resolve("invalid-shop-report.csv")
+        Files.writeString(filepath, "payment_reference,transaction_date\r\nPAY-10001,2026-11-10\r\n")
+        val command = SourceReportCommand(
+            source = SourceId.SHOP,
+            externalReportId = "SHOP-REPORT-INVALID-10001",
+            filepath = filepath,
+            filename = "invalid-shop-report.csv",
+            fileFormat = SourceFileFormat.CSV,
+            receivedAt = Instant.parse("2026-12-23T08:00:00Z"),
+        )
+
+        handler.handle(command)
+
+        val savedReports = repository.getReports()
+        assertEquals(1, savedReports.size)
+        val rejectedReport = savedReports.single()
+        assertEquals(SourceReportStatus.REJECTED, rejectedReport.status)
+        assertNotNull(rejectedReport.errorMessage)
+        assertTrue(rejectedReport.errorMessage!!.contains("transaction_id"))
+        assertTrue(rejectedReport.errorMessage!!.contains("amount"))
     }
 }

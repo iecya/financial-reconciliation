@@ -8,6 +8,8 @@ import io.github.iecya.reconciliation.domain.InvalidTransactionReferenceExceptio
 import io.github.iecya.reconciliation.domain.InvalidTransactionVersionException
 import io.github.iecya.reconciliation.domain.MissingSourceRecordException
 import io.github.iecya.reconciliation.domain.RecordTransactionStatus
+import io.github.iecya.reconciliation.domain.ReportTransaction
+import io.github.iecya.reconciliation.domain.ReportTransactionRepository
 import io.github.iecya.reconciliation.domain.Transaction
 import io.github.iecya.reconciliation.domain.TransactionNotFoundException
 import io.github.iecya.reconciliation.domain.TransactionRepository
@@ -15,7 +17,9 @@ import io.github.iecya.reconciliation.domain.TransactionStatus
 import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.Types
+import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -65,7 +69,32 @@ private val SELECT_FINANCIAL_TRANSACTION_VERSION_SQL = """
     AND ftv.version = ?
 """.trimIndent()
 
-class PostgresqlRepository(private val dataSource: DataSource): TransactionRepository {
+private val SELECT_REPORT_TRANSACTIONS_SQL = """
+    WITH latest_versions AS (
+        SELECT DISTINCT ON (ftv.financial_transaction_id)
+            ft.transaction_reference,
+            COALESCE(
+                ftv.shop_record_transaction_date,
+                ftv.pp_record_transaction_date
+            ) AS transaction_date,
+            ftv.created_at,
+            ftv.transaction_status,
+            ftv.shop_record_status,
+            ftv.shop_record_amount,
+            ftv.pp_record_status,
+            ftv.pp_record_amount,
+            ftv.created_at
+        FROM financial_transaction_versions ftv
+        JOIN financial_transactions ft
+            ON ft.financial_transaction_id = ftv.financial_transaction_id
+        ORDER BY ftv.financial_transaction_id, ftv.version DESC
+    )
+    SELECT *
+    FROM latest_versions
+    WHERE transaction_date BETWEEN ? AND ?;
+""".trimIndent()
+
+class PostgresqlRepository(private val dataSource: DataSource): TransactionRepository, ReportTransactionRepository {
     override fun loadTransaction(transactionReference: String): Transaction {
         dataSource.connection.use { connection ->
             connection.prepareStatement(SELECT_LATEST_FINANCIAL_TRANSACTION_SQL).use { statement ->
@@ -89,7 +118,6 @@ class PostgresqlRepository(private val dataSource: DataSource): TransactionRepos
                     return this.resultSetToTransaction(resultSet)
                 }
             }
-
         }
     }
 
@@ -140,6 +168,33 @@ class PostgresqlRepository(private val dataSource: DataSource): TransactionRepos
             connection.commit()
         }
     }
+
+    override fun loadReportTransactions(startDate: LocalDate, endDate: LocalDate): List<ReportTransaction> {
+        val reportTransactions = mutableListOf<ReportTransaction>()
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(SELECT_REPORT_TRANSACTIONS_SQL).use { statement ->
+                statement.setObject(1, startDate)
+                statement.setObject(2, endDate)
+                statement.executeQuery().use { resultSet ->
+                    while (resultSet.next()) {
+                        reportTransactions.add(resultSetToReportTransaction(resultSet))
+                    }
+                }
+            }
+        }
+        return reportTransactions.toList()
+    }
+
+    private fun resultSetToReportTransaction(resultSet: ResultSet): ReportTransaction = ReportTransaction(
+        transactionReference = resultSet.getString("transaction_reference"),
+        transactionDate = resultSet.getObject("transaction_date", LocalDate::class.java),
+        lastReconciledAt = resultSet.getObject("created_at", OffsetDateTime::class.java).toInstant(),
+        transactionStatus = TransactionStatus.valueOf(resultSet.getString("transaction_status")),
+        shopRecordStatus = resultSet.getString("shop_record_status")?.let { RecordTransactionStatus.valueOf(it) },
+        shopRecordAmount = resultSet.getObject("shop_record_amount", Long::class.javaObjectType),
+        ppRecordStatus = resultSet.getString("pp_record_status")?.let { RecordTransactionStatus.valueOf(it) },
+        ppRecordAmount = resultSet.getObject("pp_record_amount", Long::class.javaObjectType),
+    )
 
     private fun resultSetToTransaction(resultSet: ResultSet): Transaction = Transaction(
         financialTransactionId = UUID.fromString(resultSet.getString("financial_transaction_id")),

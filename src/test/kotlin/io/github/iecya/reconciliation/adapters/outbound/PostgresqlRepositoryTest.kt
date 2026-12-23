@@ -7,6 +7,7 @@ import io.github.iecya.reconciliation.domain.InvalidSourceRecordException
 import io.github.iecya.reconciliation.domain.InvalidTransactionReferenceException
 import io.github.iecya.reconciliation.domain.InvalidTransactionVersionException
 import io.github.iecya.reconciliation.domain.MissingSourceRecordException
+import io.github.iecya.reconciliation.domain.ReportTransaction
 import io.github.iecya.reconciliation.domain.Transaction
 import io.github.iecya.reconciliation.domain.TransactionNotFoundException
 import io.github.iecya.reconciliation.domain.TransactionStatus
@@ -104,6 +105,46 @@ class PostgresqlRepositoryTest {
 
         assertEquals(2, savedVersionCount)
         assertEquals(secondVersion, result)
+    }
+
+    @Test
+    fun `GIVEN persisted transactions with SHOP dates before on within and after the requested period and PP dates in different periods, WHEN loadReportTransactions is called, THEN only transactions with an inclusive in-period SHOP date are returned`() {
+        val startDate = LocalDate.of(2026, 11, 10)
+        val endDate = LocalDate.of(2026, 11, 12)
+        val beforeShopDate = startDate.minusDays(1)
+        val afterShopDate = endDate.plusDays(1)
+        val transactions = listOf(
+            transactionWithShopAndPPDates("PAY-REPORT-BEFORE", beforeShopDate, startDate),
+            transactionWithShopAndPPDates("PAY-REPORT-START", startDate, afterShopDate),
+            transactionWithShopAndPPDates("PAY-REPORT-WITHIN", startDate.plusDays(1), beforeShopDate),
+            transactionWithShopAndPPDates("PAY-REPORT-END", endDate, afterShopDate),
+            transactionWithShopAndPPDates("PAY-REPORT-AFTER", afterShopDate, startDate),
+        )
+        repository.saveTransactions(transactions)
+
+        val result = repository.loadReportTransactions(startDate, endDate)
+        val expected = transactions
+            .filter { it.shopRecordTransactionDate in startDate..endDate }
+            .map { transaction ->
+                val createdAt = jdbcTemplate.queryForObject(
+                    "SELECT created_at FROM financial_transaction_versions WHERE financial_transaction_id = ? AND version = ?",
+                    { rs, _ -> rs.getTimestamp("created_at").toInstant() },
+                    transaction.financialTransactionId,
+                    transaction.version,
+                )
+                ReportTransaction(
+                    transactionReference = transaction.transactionReference,
+                    transactionDate = transaction.shopRecordTransactionDate!!,
+                    lastReconciledAt = createdAt!!,
+                    transactionStatus = transaction.transactionStatus,
+                    shopRecordStatus = transaction.shopRecordStatus,
+                    shopRecordAmount = transaction.shopRecordAmount,
+                    ppRecordStatus = transaction.ppRecordStatus,
+                    ppRecordAmount = transaction.ppRecordAmount,
+                )
+            }
+
+        assertEquals(expected.toSet(), result.toSet())
     }
 
     @Test
@@ -306,6 +347,23 @@ class PostgresqlRepositoryTest {
         shopRecordStatus = RecordTransactionStatus.PENDING,
         shopRecordAmount = 10_000L,
         shopRecordTransactionDate = LocalDate.of(2026, 11, 10),
+        version = 1,
+    )
+
+    private fun transactionWithShopAndPPDates(
+        reference: String,
+        shopDate: LocalDate,
+        ppDate: LocalDate,
+    ) = Transaction(
+        financialTransactionId = UUID.randomUUID(),
+        transactionReference = reference,
+        transactionStatus = TransactionStatus.MATCHED,
+        shopRecordStatus = RecordTransactionStatus.COMPLETED,
+        shopRecordAmount = 10_000L,
+        shopRecordTransactionDate = shopDate,
+        ppRecordStatus = RecordTransactionStatus.COMPLETED,
+        ppRecordAmount = 10_000L,
+        ppRecordTransactionDate = ppDate,
         version = 1,
     )
 

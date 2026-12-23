@@ -148,6 +148,37 @@ class PostgresqlRepositoryTest {
     }
 
     @Test
+    fun `GIVEN persisted transactions without a SHOP record and PP dates inside and outside the selected period, WHEN loadReportTransactions is called, THEN inclusion and the effective date are determined by the PP date`() {
+        val startDate = LocalDate.of(2026, 11, 10)
+        val endDate = LocalDate.of(2026, 11, 12)
+        val insideDate = startDate.plusDays(1)
+        val outsideDate = endDate.plusDays(1)
+        val insideTransaction = ppOnlyTransaction("PAY-REPORT-PP-INSIDE", insideDate)
+        val outsideTransaction = ppOnlyTransaction("PAY-REPORT-PP-OUTSIDE", outsideDate)
+        repository.saveTransactions(listOf(insideTransaction, outsideTransaction))
+
+        val result = repository.loadReportTransactions(startDate, endDate)
+        val createdAt = jdbcTemplate.queryForObject(
+            "SELECT created_at FROM financial_transaction_versions WHERE financial_transaction_id = ? AND version = ?",
+            { rs, _ -> rs.getTimestamp("created_at").toInstant() },
+            insideTransaction.financialTransactionId,
+            insideTransaction.version,
+        )
+        val expected = ReportTransaction(
+            transactionReference = insideTransaction.transactionReference,
+            transactionDate = insideDate,
+            lastReconciledAt = createdAt!!,
+            transactionStatus = insideTransaction.transactionStatus,
+            shopRecordStatus = null,
+            shopRecordAmount = null,
+            ppRecordStatus = insideTransaction.ppRecordStatus,
+            ppRecordAmount = insideTransaction.ppRecordAmount,
+        )
+
+        assertEquals(setOf(expected), result.toSet())
+    }
+
+    @Test
     fun `GIVEN a Financial Transaction with multiple persisted versions, WHEN a specific earlier version is requested, THEN its original source information status and version are returned unchanged and its original created_at is retained in storage`() {
         val firstVersion = validTransaction().copy(transactionReference = "PAY-HISTORY-10001")
         val secondVersion = firstVersion.copy(
@@ -362,6 +393,16 @@ class PostgresqlRepositoryTest {
         shopRecordAmount = 10_000L,
         shopRecordTransactionDate = shopDate,
         ppRecordStatus = RecordTransactionStatus.COMPLETED,
+        ppRecordAmount = 10_000L,
+        ppRecordTransactionDate = ppDate,
+        version = 1,
+    )
+
+    private fun ppOnlyTransaction(reference: String, ppDate: LocalDate) = Transaction(
+        financialTransactionId = UUID.randomUUID(),
+        transactionReference = reference,
+        transactionStatus = TransactionStatus.UNMATCHED,
+        ppRecordStatus = RecordTransactionStatus.PENDING,
         ppRecordAmount = 10_000L,
         ppRecordTransactionDate = ppDate,
         version = 1,

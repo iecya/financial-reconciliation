@@ -179,7 +179,7 @@ class PostgresqlRepositoryTest {
     }
 
     @Test
-    fun `GIVEN a PP-only version has a date inside the period and the next version adds a SHOP date outside it, WHEN loadReportTransactions is called, THEN the transaction is excluded based on its latest SHOP date`() {
+    fun `GIVEN transactions with an in-period historical PP date and multiple in-period snapshots, WHEN loadReportTransactions is called, THEN only the latest version is returned when its effective date is in range`() {
         val startDate = LocalDate.of(2026, 11, 10)
         val endDate = LocalDate.of(2026, 11, 12)
         val historicalPpInRange = ppOnlyTransaction(
@@ -193,7 +193,56 @@ class PostgresqlRepositoryTest {
             shopRecordTransactionDate = endDate.plusDays(1),
             version = 2,
         )
-        repository.saveTransactions(listOf(historicalPpInRange, latestOutsideRange))
+        val firstInRangeVersion = validTransaction().copy(
+            transactionReference = "PAY-REPORT-MULTIPLE-IN-RANGE",
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordTransactionDate = startDate,
+        )
+        val latestInRangeVersion = firstInRangeVersion.copy(
+            transactionStatus = TransactionStatus.MATCHED,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = firstInRangeVersion.shopRecordAmount,
+            ppRecordTransactionDate = endDate.plusDays(1),
+            version = 2,
+        )
+        repository.saveTransactions(listOf(
+            historicalPpInRange,
+            latestOutsideRange,
+            firstInRangeVersion,
+            latestInRangeVersion,
+        ))
+
+        val result = repository.loadReportTransactions(startDate, endDate)
+        val latestCreatedAt = jdbcTemplate.queryForObject(
+            "SELECT created_at FROM financial_transaction_versions WHERE financial_transaction_id = ? AND version = ?",
+            { rs, _ -> rs.getTimestamp("created_at").toInstant() },
+            latestInRangeVersion.financialTransactionId,
+            latestInRangeVersion.version,
+        )
+        val expected = ReportTransaction(
+            transactionReference = latestInRangeVersion.transactionReference,
+            transactionDate = startDate,
+            lastReconciledAt = latestCreatedAt!!,
+            transactionStatus = latestInRangeVersion.transactionStatus,
+            shopRecordStatus = latestInRangeVersion.shopRecordStatus,
+            shopRecordAmount = latestInRangeVersion.shopRecordAmount,
+            ppRecordStatus = latestInRangeVersion.ppRecordStatus,
+            ppRecordAmount = latestInRangeVersion.ppRecordAmount,
+        )
+
+        assertEquals(setOf(expected), result.toSet())
+    }
+
+    @Test
+    fun `GIVEN persisted transactions whose effective dates are outside the selected period, WHEN loadReportTransactions is called, THEN an empty collection is returned`() {
+        val startDate = LocalDate.of(2026, 11, 10)
+        val endDate = LocalDate.of(2026, 11, 12)
+        val transactions = listOf(
+            transactionWithShopAndPPDates("PAY-REPORT-NONE-BEFORE", startDate.minusDays(1), startDate.minusDays(1)),
+            transactionWithShopAndPPDates("PAY-REPORT-NONE-AFTER", endDate.plusDays(1), endDate.plusDays(1)),
+        )
+        repository.saveTransactions(transactions)
 
         val result = repository.loadReportTransactions(startDate, endDate)
 

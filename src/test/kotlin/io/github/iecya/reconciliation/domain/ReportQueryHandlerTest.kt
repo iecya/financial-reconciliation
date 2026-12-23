@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 
 class ReportQueryHandlerTest {
     private lateinit var reportTransactionRepository: InMemoryRepository
@@ -106,7 +107,7 @@ class ReportQueryHandlerTest {
             transactions = reportTransactionsList
         )
 
-        val actualReport = reportQueryHandler.handle(reportQuery)
+        val actualReport = requireNotNull(reportQueryHandler.handle(reportQuery))
 
         assertEquals(
             expectedResult.copy(
@@ -115,6 +116,21 @@ class ReportQueryHandlerTest {
             actualReport
         )
 
+    }
+
+    @Test
+    fun `GIVEN the repository returns no transactions for the selected period, WHEN the report request is handled, THEN no reconciliation report is generated and null is returned`() {
+        val emptyRepository = InMemoryRepository()
+        val emptyReportQueryHandler = ReportQueryHandler(emptyRepository)
+        val reportQuery = ReportQuery(
+            startDate = LocalDate.parse("2026-11-01"),
+            endDate = LocalDate.parse("2026-11-30"),
+            reportName = "empty-period-report",
+        )
+
+        val result = emptyReportQueryHandler.handle(reportQuery)
+
+        assertNull(result)
     }
 
 

@@ -102,7 +102,6 @@ class PostgresqlRepository(private val dataSource: DataSource): TransactionRepos
                         this.transactionToVersionSQL(transaction, statement)
                         statement.executeUpdate()
                     }
-                    connection.commit()
                 } catch (e: Exception) {
                     connection.rollback()
                     println(e.message)
@@ -120,6 +119,7 @@ class PostgresqlRepository(private val dataSource: DataSource): TransactionRepos
                     }
                 }
             }
+            connection.commit()
         }
     }
 

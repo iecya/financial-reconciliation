@@ -83,6 +83,32 @@ class PostgresqlRepositoryTest {
     }
 
     @Test
+    fun `GIVEN a valid transaction followed by an invalid transaction, WHEN the collection is saved, THEN an exception is thrown and neither transaction is persisted`() {
+        val validTransaction = validTransaction()
+        val invalidTransaction = validTransaction().copy(version = 0)
+        val transactionIds = listOf(validTransaction.financialTransactionId, invalidTransaction.financialTransactionId)
+
+        assertThrows<InvalidTransactionVersionException> {
+            repository.saveTransactions(listOf(validTransaction, invalidTransaction))
+        }
+
+        transactionIds.forEach { transactionId ->
+            val transactionCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM financial_transactions WHERE financial_transaction_id = ?",
+                Int::class.java,
+                transactionId,
+            )
+            val versionCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM financial_transaction_versions WHERE financial_transaction_id = ?",
+                Int::class.java,
+                transactionId,
+            )
+            assertEquals(0, transactionCount)
+            assertEquals(0, versionCount)
+        }
+    }
+
+    @Test
     fun `GIVEN a newly persisted transaction version, WHEN its stored row is inspected, THEN created_at is is non-null`() {
         val financialTransactionId = UUID.randomUUID()
         val transaction = Transaction(

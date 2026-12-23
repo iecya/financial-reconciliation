@@ -63,8 +63,6 @@ private val SELECT_FINANCIAL_TRANSACTION_VERSION_SQL = """
     JOIN financial_transactions ft ON ft.financial_transaction_id = ftv.financial_transaction_id
     WHERE ft.transaction_reference = ?
     AND ftv.version = ?
-    ORDER BY ftv.version DESC
-    LIMIT 1
 """.trimIndent()
 
 class PostgresqlRepository(private val dataSource: DataSource): TransactionRepository {

@@ -179,6 +179,28 @@ class PostgresqlRepositoryTest {
     }
 
     @Test
+    fun `GIVEN a PP-only version has a date inside the period and the next version adds a SHOP date outside it, WHEN loadReportTransactions is called, THEN the transaction is excluded based on its latest SHOP date`() {
+        val startDate = LocalDate.of(2026, 11, 10)
+        val endDate = LocalDate.of(2026, 11, 12)
+        val historicalPpInRange = ppOnlyTransaction(
+            "PAY-REPORT-LATEST-OUTSIDE",
+            startDate.plusDays(1),
+        )
+        val latestOutsideRange = historicalPpInRange.copy(
+            transactionStatus = TransactionStatus.PENDING,
+            shopRecordStatus = RecordTransactionStatus.PENDING,
+            shopRecordAmount = historicalPpInRange.ppRecordAmount,
+            shopRecordTransactionDate = endDate.plusDays(1),
+            version = 2,
+        )
+        repository.saveTransactions(listOf(historicalPpInRange, latestOutsideRange))
+
+        val result = repository.loadReportTransactions(startDate, endDate)
+
+        assertEquals(emptySet<ReportTransaction>(), result.toSet())
+    }
+
+    @Test
     fun `GIVEN a Financial Transaction with multiple persisted versions, WHEN a specific earlier version is requested, THEN its original source information status and version are returned unchanged and its original created_at is retained in storage`() {
         val firstVersion = validTransaction().copy(transactionReference = "PAY-HISTORY-10001")
         val secondVersion = firstVersion.copy(
@@ -401,7 +423,7 @@ class PostgresqlRepositoryTest {
     private fun ppOnlyTransaction(reference: String, ppDate: LocalDate) = Transaction(
         financialTransactionId = UUID.randomUUID(),
         transactionReference = reference,
-        transactionStatus = TransactionStatus.UNMATCHED,
+        transactionStatus = TransactionStatus.MISSING,
         ppRecordStatus = RecordTransactionStatus.PENDING,
         ppRecordAmount = 10_000L,
         ppRecordTransactionDate = ppDate,

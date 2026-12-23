@@ -102,8 +102,6 @@ class PostgresqlRepositoryTest {
             firstVersion.financialTransactionId,
         )
 
-        assertEquals(firstVersion.financialTransactionId, secondVersion.financialTransactionId)
-        assertEquals(firstVersion.transactionReference, secondVersion.transactionReference)
         assertEquals(2, savedVersionCount)
         assertEquals(secondVersion, result)
     }

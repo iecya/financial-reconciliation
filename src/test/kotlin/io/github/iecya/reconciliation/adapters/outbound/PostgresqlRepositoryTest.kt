@@ -1,0 +1,64 @@
+package io.github.iecya.reconciliation.adapters.outbound
+
+import io.github.iecya.reconciliation.domain.RecordTransactionStatus
+import io.github.iecya.reconciliation.domain.Transaction
+import io.github.iecya.reconciliation.domain.TransactionStatus
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection
+import org.springframework.jdbc.core.JdbcTemplate
+import org.testcontainers.junit.jupiter.Container
+import org.testcontainers.junit.jupiter.Testcontainers
+import org.testcontainers.postgresql.PostgreSQLContainer
+import java.time.LocalDate
+import java.util.UUID
+import javax.sql.DataSource
+
+@Testcontainers
+@SpringBootTest
+class PostgresqlRepositoryTest {
+    @Autowired
+    lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    lateinit var dataSource: DataSource
+
+    lateinit var repository: PostgresqlRepository
+    companion object {
+        @Container
+        @ServiceConnection
+        @JvmStatic
+        val db = PostgreSQLContainer("postgres:18")
+    }
+
+    @BeforeEach
+    fun setup() {
+        repository = PostgresqlRepository(dataSource = dataSource)
+    }
+
+    @Test
+    fun `GIVEN no Financial Transaction exists for a reference, WHEN the first eligible record is reconciled and its resulting Transaction snapshot is saved, THEN the identity and version 1 are durably stored in PostgreSQL and can be retrieved by reference`() {
+        val transactionReference = "PAY-10001"
+        val recordTransactionStatus = RecordTransactionStatus.PENDING
+        val recordAmount = 10_000L
+        val shopTransactionDate = LocalDate.of(2026, 11, 10)
+        val transaction = Transaction(
+            financialTransactionId = UUID.randomUUID(),
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = recordTransactionStatus,
+            shopRecordAmount = recordAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            version = 1,
+        )
+        val transactions = listOf(transaction)
+        repository.saveTransactions(transactions)
+
+        val result = repository.loadTransaction(transactionReference)
+        assertEquals(transaction, result)
+    }
+
+}

@@ -1,15 +1,17 @@
 package io.github.iecya.reconciliation.domain
 
-import io.github.iecya.reconciliation.adapters.outbound.CSVReader
-import io.github.iecya.reconciliation.adapters.outbound.ReportContentHasher
 import java.util.UUID
 
-class SourceReportHandler(private val repository: SourceReportRepository) {
+class SourceReportHandler(
+    private val repository: SourceReportRepository,
+    private val reader: SourceReportReader,
+    private val contentHasher: SourceReportContentHasher,
+) {
     fun handle(command: SourceReportCommand) {
         val schema = SourceReportSchemas.forSource(command.source)
-        val headers = CSVReader().getHeaders(command.filepath)
+        val headers = reader.getHeaders(command.filepath)
         val validationResult = ReportValidator().validate(headers, schema.requiredColumns)
-        val reportHash = ReportContentHasher().hashNormalizedContent(command.filepath)
+        val reportHash = contentHasher.hashNormalizedContent(command.filepath)
         val report = SourceReport(
             source = command.source,
             internalId = UUID.randomUUID(),

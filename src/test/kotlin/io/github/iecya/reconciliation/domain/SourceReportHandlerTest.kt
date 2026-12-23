@@ -1,6 +1,7 @@
 package io.github.iecya.reconciliation.domain
 
 import io.github.iecya.reconciliation.adapters.outbound.ReportContentHasher
+import io.github.iecya.reconciliation.adapters.outbound.CSVReader
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -22,7 +23,7 @@ class SourceReportHandlerTest {
     @BeforeEach
     fun setup() {
         repository = InMemorySourceReportRepository()
-        handler = SourceReportHandler(repository)
+        handler = SourceReportHandler(repository, CSVReader(), ReportContentHasher())
     }
 
     @ParameterizedTest

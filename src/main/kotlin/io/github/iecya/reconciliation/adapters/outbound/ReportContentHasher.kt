@@ -1,11 +1,12 @@
 package io.github.iecya.reconciliation.adapters.outbound
 
+import io.github.iecya.reconciliation.domain.SourceReportContentHasher
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 
-class ReportContentHasher {
-    fun hashNormalizedContent(file: Path): String {
+class ReportContentHasher : SourceReportContentHasher {
+    override fun hashNormalizedContent(file: Path): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val readBuffer = ByteArray(8192)
         val carriageReturn = 13.toByte()

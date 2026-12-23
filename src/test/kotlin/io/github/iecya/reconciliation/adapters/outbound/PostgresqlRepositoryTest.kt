@@ -39,6 +39,7 @@ class PostgresqlRepositoryTest {
     @BeforeEach
     fun setup() {
         repository = PostgresqlRepository(dataSource = dataSource)
+        jdbcTemplate.execute("TRUNCATE TABLE financial_transaction_versions, financial_transactions")
     }
 
     @Test

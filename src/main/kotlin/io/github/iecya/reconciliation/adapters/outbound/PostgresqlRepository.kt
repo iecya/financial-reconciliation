@@ -17,7 +17,6 @@ import io.github.iecya.reconciliation.domain.TransactionStatus
 import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.Types
-import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -82,8 +81,7 @@ private val SELECT_REPORT_TRANSACTIONS_SQL = """
             ftv.shop_record_status,
             ftv.shop_record_amount,
             ftv.pp_record_status,
-            ftv.pp_record_amount,
-            ftv.created_at
+            ftv.pp_record_amount
         FROM financial_transaction_versions ftv
         JOIN financial_transactions ft
             ON ft.financial_transaction_id = ftv.financial_transaction_id

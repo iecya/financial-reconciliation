@@ -144,6 +144,7 @@ class PostgresqlRepositoryTest {
                 )
             }
 
+        assertEquals(expected.size, result.size)
         assertEquals(expected.toSet(), result.toSet())
     }
 
@@ -175,6 +176,7 @@ class PostgresqlRepositoryTest {
             ppRecordAmount = insideTransaction.ppRecordAmount,
         )
 
+        assertEquals(1, result.size)
         assertEquals(setOf(expected), result.toSet())
     }
 
@@ -231,6 +233,7 @@ class PostgresqlRepositoryTest {
             ppRecordAmount = latestInRangeVersion.ppRecordAmount,
         )
 
+        assertEquals(1, result.size)
         assertEquals(setOf(expected), result.toSet())
     }
 
@@ -246,6 +249,7 @@ class PostgresqlRepositoryTest {
 
         val result = repository.loadReportTransactions(startDate, endDate)
 
+        assertEquals(0, result.size)
         assertEquals(emptySet<ReportTransaction>(), result.toSet())
     }
 

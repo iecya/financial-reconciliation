@@ -1,15 +1,15 @@
 package io.github.iecya.reconciliation.adapters.outbound
 
+import io.github.iecya.reconciliation.domain.SourceReportReader
 import org.apache.commons.csv.CSVFormat
 import org.apache.commons.csv.CSVParser
-import org.apache.commons.csv.CSVRecord
 import org.apache.commons.io.ByteOrderMark
 import org.apache.commons.io.input.BOMInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 
-class CSVReader {
-    fun getHeaders(file: Path): List<String> {
+class CSVReader : SourceReportReader {
+    override fun getHeaders(file: Path): List<String> {
         return BOMInputStream.builder()
             .setInputStream(Files.newInputStream(file))
             .setByteOrderMarks(ByteOrderMark.UTF_8)
@@ -23,7 +23,7 @@ class CSVReader {
             }
     }
 
-    fun forEachRecord(file: Path, consume: (Map<String, String>) -> Unit) {
+    override fun forEachRecord(file: Path, consume: (Map<String, String>) -> Unit) {
         val format = CSVFormat.DEFAULT.builder()
             .setHeader()
             .setSkipHeaderRecord(true)

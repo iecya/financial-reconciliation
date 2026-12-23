@@ -5,8 +5,10 @@ import io.github.iecya.reconciliation.domain.FinancialTransactionIdentityConflic
 import io.github.iecya.reconciliation.domain.Transaction
 import io.github.iecya.reconciliation.domain.TransactionStatus
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertInstanceOf
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -15,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import javax.sql.DataSource
@@ -64,7 +67,31 @@ class PostgresqlRepositoryTest {
         assertEquals(transaction, result)
     }
 
-}
+    @Test
+    fun `GIVEN a newly persisted transaction version, WHEN its stored row is inspected, THEN created_at is is non-null`() {
+        val financialTransactionId = UUID.randomUUID()
+        val transaction = Transaction(
+            financialTransactionId = financialTransactionId,
+            transactionReference = "PAY-10001",
+            transactionStatus = TransactionStatus.UNMATCHED,
+            shopRecordStatus = RecordTransactionStatus.PENDING,
+            shopRecordAmount = 10_000L,
+            shopRecordTransactionDate = LocalDate.of(2026, 11, 10),
+            version = 1,
+        )
+        val transactions = listOf(transaction)
+        repository.saveTransactions(transactions)
+
+        val transactionCreatedAt = jdbcTemplate.queryForObject(
+            "SELECT created_at FROM financial_transaction_versions WHERE financial_transaction_id = ? LIMIT 1",
+            { rs, _ -> rs.getTimestamp("created_at").toInstant() },
+            financialTransactionId
+        )
+
+        assertNotNull(transactionCreatedAt)
+        assertInstanceOf<Instant>(transactionCreatedAt)
+    }
+
     @Test
     fun `GIVEN a transaction reference already belongs to a different id, WHEN a transaction with that reference and a new id is saved, THEN an identity conflict is thrown`() {
         val transactionReference = "PAY-10003"

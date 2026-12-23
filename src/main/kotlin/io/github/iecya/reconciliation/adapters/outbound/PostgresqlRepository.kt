@@ -1,5 +1,12 @@
 package io.github.iecya.reconciliation.adapters.outbound
 
+import io.github.iecya.reconciliation.domain.ConcurrencyViolationException
+import io.github.iecya.reconciliation.domain.FinancialTransactionNotFoundException
+import io.github.iecya.reconciliation.domain.FinancialTransactionIdentityConflictException
+import io.github.iecya.reconciliation.domain.InvalidSourceRecordException
+import io.github.iecya.reconciliation.domain.InvalidTransactionReferenceException
+import io.github.iecya.reconciliation.domain.InvalidTransactionVersionException
+import io.github.iecya.reconciliation.domain.MissingSourceRecordException
 import io.github.iecya.reconciliation.domain.RecordTransactionStatus
 import io.github.iecya.reconciliation.domain.Transaction
 import io.github.iecya.reconciliation.domain.TransactionNotFoundException
@@ -98,6 +105,19 @@ class PostgresqlRepository(private val dataSource: DataSource): TransactionRepos
                     connection.commit()
                 } catch (e: Exception) {
                     connection.rollback()
+                    println(e.message)
+                    if (e is FinancialTransactionIdentityConflictException) throw e
+                    with(e.message!!) {
+                        when {
+                            contains("financial_transaction_version_pk") -> throw ConcurrencyViolationException(transaction)
+                            contains("financial_transaction_id_fk") -> throw FinancialTransactionNotFoundException(transaction.financialTransactionId)
+                            contains("chk_financial_transaction_version") -> throw InvalidTransactionVersionException(transaction)
+                            contains("chk_shop_record") -> throw InvalidSourceRecordException("SHOP", transaction)
+                            contains("chk_pp_record") -> throw InvalidSourceRecordException("PP", transaction)
+                            contains("financial_transactions_transaction_reference_check") -> throw InvalidTransactionReferenceException(transaction)
+                            contains("chk_at_least_one_source_record") -> throw MissingSourceRecordException(transaction)
+                        }
+                    }
                 }
             }
         }

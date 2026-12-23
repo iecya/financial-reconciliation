@@ -5,6 +5,7 @@ import io.github.iecya.reconciliation.domain.RecordSource
 import io.github.iecya.reconciliation.domain.RecordTransactionStatus
 import io.github.iecya.reconciliation.domain.RecordType
 import io.github.iecya.reconciliation.domain.SourceRecord
+import io.github.iecya.reconciliation.domain.SourceReportParser
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -14,7 +15,7 @@ import java.util.UUID
 enum class PPEventType { SALE }
 enum class PPEventStatus { PENDING, SETTLED }
 
-class PPTransactionParser {
+class PPTransactionParser : SourceReportParser {
     private val ppDateFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
 
     private fun parseRequiredString(
@@ -102,7 +103,7 @@ class PPTransactionParser {
         }
     }
 
-    fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): SourceRecord {
+    override fun parseCSVTransactionRecord(reportId: UUID, record: Map<String, String>): SourceRecord {
         val validationErrors = mutableListOf<String>()
         val trimmedRecord = record.mapValues { (_, value) -> value.trim() }
 

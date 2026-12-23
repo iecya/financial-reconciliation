@@ -6,6 +6,7 @@ class SourceReportHandler(
     private val repository: SourceReportRepository,
     private val reader: SourceReportReader,
     private val contentHasher: SourceReportContentHasher,
+    private val parser: SourceReportParser,
 ) {
     fun handle(command: SourceReportCommand) {
         val schema = SourceReportSchemas.forSource(command.source)
@@ -26,5 +27,13 @@ class SourceReportHandler(
         )
         repository.saveReport(report)
 
+        if (!validationResult.isValid) return
+
+        repository.updateReportStatus(report.internalId, SourceReportStatus.PROCESSING)
+        reader.forEachRecord(command.filepath) { row ->
+            val sourceRecord = parser.parseCSVTransactionRecord(report.internalId, row)
+            repository.saveSourceRecords(listOf(sourceRecord))
+        }
+        repository.updateReportStatus(report.internalId, SourceReportStatus.PROCESSED)
     }
 }

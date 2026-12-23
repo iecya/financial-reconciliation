@@ -2,29 +2,41 @@ package io.github.iecya.reconciliation.domain
 
 import io.github.iecya.reconciliation.adapters.outbound.ReportContentHasher
 import io.github.iecya.reconciliation.adapters.outbound.CSVReader
+import io.github.iecya.reconciliation.adapters.PPTransactionParser
+import io.github.iecya.reconciliation.adapters.ShopTransactionParser
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
+import java.time.LocalDate
 
 class SourceReportHandlerTest {
     @TempDir
     lateinit var tempDirectory: Path
 
     private lateinit var repository: InMemorySourceReportRepository
-    private lateinit var handler: SourceReportHandler
 
     @BeforeEach
     fun setup() {
         repository = InMemorySourceReportRepository()
-        handler = SourceReportHandler(repository, CSVReader(), ReportContentHasher())
     }
+
+    private fun handlerFor(source: SourceId) = SourceReportHandler(
+        repository,
+        CSVReader(),
+        ReportContentHasher(),
+        when (source) {
+            SourceId.SHOP -> ShopTransactionParser()
+            SourceId.PP -> PPTransactionParser()
+        },
+    )
 
     @ParameterizedTest
     @EnumSource(SourceId::class)
@@ -46,7 +58,7 @@ class SourceReportHandlerTest {
             receivedAt = receivedAt,
         )
 
-        handler.handle(command)
+        handlerFor(source).handle(command)
 
         val savedReports = repository.getReports()
         assertEquals(1, savedReports.size)
@@ -57,7 +69,7 @@ class SourceReportHandlerTest {
         assertEquals(filename, savedReport.filename)
         assertEquals(SourceFileFormat.CSV, savedReport.fileFormat)
         assertEquals(receivedAt, savedReport.receivedAt)
-        assertEquals(SourceReportStatus.RECEIVED, savedReport.status)
+        assertEquals(SourceReportStatus.PROCESSED, savedReport.status)
         assertNotNull(savedReport.internalId)
     }
 
@@ -92,7 +104,7 @@ class SourceReportHandlerTest {
             receivedAt = Instant.parse("2026-12-23T08:00:00Z"),
         )
 
-        handler.handle(command)
+        handlerFor(source).handle(command)
 
         val savedReports = repository.getReports()
         assertEquals(1, savedReports.size)
@@ -103,5 +115,43 @@ class SourceReportHandlerTest {
         missingColumns.forEach { missingColumn ->
             assertTrue(rejectedReport.errorMessage!!.contains(missingColumn))
         }
+    }
+
+    @Test
+    fun `GIVEN a registered RECEIVED SHOP report containing valid and invalid transaction records, WHEN its records are ingested, THEN all records are saved with their report association and validation errors are preserved, and ingestion continues after invalid records`() {
+        val filepath = tempDirectory.resolve("shop-report-with-invalid-record.csv")
+        Files.writeString(
+            filepath,
+            "transaction_id,payment_reference,transaction_date,transaction_type,transaction_status,amount,currency\r\n" +
+                "TX-10001,PAY-10001,2026-11-10,PAYMENT,COMPLETED,12.34,AUD\r\n" +
+                "TX-10002,PAY-10002,invalid-date,PAYMENT,COMPLETED,5.00,AUD\r\n" +
+                "TX-10003,PAY-10003,2026-11-12,PAYMENT,PENDING,5.00,AUD\r\n",
+        )
+        val command = SourceReportCommand(
+            source = SourceId.SHOP,
+            externalReportId = "SHOP-REPORT-MIXED-RECORDS",
+            filepath = filepath,
+            filename = "shop-report-with-invalid-record.csv",
+            fileFormat = SourceFileFormat.CSV,
+            receivedAt = Instant.parse("2026-12-23T08:00:00Z"),
+        )
+
+        handlerFor(SourceId.SHOP).handle(command)
+
+        val registeredReport = repository.getReports().single()
+        val sourceRecords = repository.getSourceRecords()
+        assertEquals(SourceReportStatus.PROCESSED, registeredReport.status)
+        assertEquals(3, sourceRecords.size)
+        assertTrue(sourceRecords.all { it.sourceReportId == registeredReport.internalId })
+        assertEquals("TX-10001", sourceRecords[0].externalTransactionId)
+        assertEquals(1_234L, sourceRecords[0].transactionAmount)
+        assertTrue(sourceRecords[0].validationErrors.isEmpty())
+        assertEquals("TX-10002", sourceRecords[1].externalTransactionId)
+        assertEquals(null, sourceRecords[1].transactionDate)
+        assertTrue(sourceRecords[1].validationErrors.any { it.contains("transaction_date") })
+        assertEquals("TX-10003", sourceRecords[2].externalTransactionId)
+        assertEquals(500L, sourceRecords[2].transactionAmount)
+        assertEquals(LocalDate.of(2026, 11, 12), sourceRecords[2].transactionDate)
+        assertTrue(sourceRecords[2].validationErrors.isEmpty())
     }
 }

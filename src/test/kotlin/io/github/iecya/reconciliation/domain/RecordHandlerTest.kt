@@ -604,6 +604,48 @@ class RecordHandlerTest {
 
     @ParameterizedTest
     @EnumSource(RecordSource::class)
+    fun `GIVEN an existing financial transaction, WHEN an accepted observation changes its source transaction date without changing the aggregate reconciliation status, THEN a new version is created with the updated source data`(source: RecordSource) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
+        val updatedTransactionDate = LocalDate.of(2026, 11, 28)
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            ppRecordTransactionDate = ppTransactionDate,
+            version = 1,
+        )
+        val observationWithUpdatedDate = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+            transactionDate = updatedTransactionDate,
+        )
+        val expectedTransaction = existingTransaction.copy(
+            shopRecordTransactionDate = if (source == RecordSource.SHOP) updatedTransactionDate else shopTransactionDate,
+            ppRecordTransactionDate = if (source == RecordSource.PP) updatedTransactionDate else ppTransactionDate,
+            version = 2,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(observationWithUpdatedDate)
+
+        assertStoredTransactionEquals(expectedTransaction)
+        assertEquals(existingTransaction, transactionRepository.loadTransactionVersion(transactionReference, 1))
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
     fun `GIVEN an existing PENDING Financial Transaction with a PENDING record AND a COMPLETED record, WHEN processing a PENDING record for the same source of the COMPLETED record with the same amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
         val shopTransactionDate = LocalDate.of(2026, 11, 25)
         val ppTransactionDate = LocalDate.of(2026, 11, 27)

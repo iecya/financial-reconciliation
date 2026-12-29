@@ -76,7 +76,7 @@ class SourceReportHandlerTest {
 
     @ParameterizedTest
     @EnumSource(SourceId::class)
-    fun `GIVEN no existing report has the same source and normalised hash, WHEN the handler receives a structurally valid report, THEN it registers a new report and ingests its records`(source: SourceId) {
+    fun `GIVEN an existing FAILED report has the same source and normalised hash, WHEN the handler receives a structurally valid report, THEN it registers a new report and ingests its records using the normal flow`(source: SourceId) {
         val (fileContent, externalReportId) = when (source) {
             SourceId.SHOP -> "transaction_id,payment_reference,transaction_date,transaction_type,transaction_status,amount,currency\r\nTX-10001,PAY-10001,2026-11-10,PAYMENT,COMPLETED,100.00,AUD\r\n" to "SHOP-REPORT-NEW-10001"
             SourceId.PP -> "Event ID,Merchant Reference,Event Date,Event Type,Event Status,Gross Amount,Currency Code\r\nEV-10001,PAY-10001,10/11/2026,SALE,SETTLED,10000,AUD\r\n" to "PP-REPORT-NEW-10001"
@@ -93,12 +93,28 @@ class SourceReportHandlerTest {
             receivedAt = receivedAt,
         )
         val contentHash = ReportContentHasher().hashNormalizedContent(filepath)
-
-        assertTrue(repository.getReports().none { it.source == source && it.contentHash == contentHash })
+        val failedReport = SourceReport(
+            source = source,
+            internalId = UUID.randomUUID(),
+            externalId = "${source.name}-REPORT-FAILED-10001",
+            contentHash = contentHash,
+            filename = "failed-${source.name.lowercase()}-report.csv",
+            fileFormat = SourceFileFormat.CSV,
+            receivedAt = Instant.parse("2026-12-22T08:00:00Z"),
+            status = SourceReportStatus.FAILED,
+            processingStartTime = Instant.parse("2026-12-22T08:01:00Z"),
+            processingEndTime = Instant.parse("2026-12-22T08:02:00Z"),
+            errorMessage = "Previous processing attempt failed",
+        )
+        repository.injectReport(failedReport)
 
         handlerFor(source).handle(command)
 
-        val savedReport = repository.getReports().single()
+        val savedReports = repository.getReports()
+        assertEquals(2, savedReports.size)
+        assertEquals(failedReport, savedReports.first())
+        val savedReport = savedReports.last()
+        assertTrue(savedReport.internalId != failedReport.internalId)
         assertEquals(source, savedReport.source)
         assertEquals(externalReportId, savedReport.externalId)
         assertEquals(contentHash, savedReport.contentHash)

@@ -52,8 +52,7 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordTransactionStatus::class)
     fun `GIVEN a non-existing Financial Transaction, WHEN new SHOP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
-        val shopTransactionDate = LocalDate.of(2026, 11, 25)
-        val ppTransactionDate = LocalDate.of(2026, 11, 27)
+        val transactionDate = LocalDate.of(2026, 11, 25)
         val transactionReference = "PAY-10001"
         val recordAmount = 10_000L
         val record = TransactionRecord(
@@ -62,7 +61,7 @@ class RecordHandlerTest {
             transactionStatus = recordTransactionStatus,
             transactionAmount = recordAmount,
             transactionCurrency = RecordCurrency.AUD,
-            transactionDate = shopTransactionDate,
+            transactionDate = transactionDate,
         )
 
         recordHandler.handleRecord(record)
@@ -73,7 +72,7 @@ class RecordHandlerTest {
             transactionStatus = TransactionStatus.UNMATCHED,
             shopRecordStatus = recordTransactionStatus,
             shopRecordAmount = recordAmount,
-            shopRecordTransactionDate = shopTransactionDate,
+            shopRecordTransactionDate = transactionDate,
             version = 1,
         )
         assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
@@ -82,7 +81,6 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordTransactionStatus::class)
     fun `GIVEN a non-existing Financial Transaction, WHEN new PP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
-        val shopTransactionDate = LocalDate.of(2026, 11, 25)
         val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val recordAmount = 10_000L

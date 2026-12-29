@@ -75,6 +75,49 @@ class SourceReportHandlerTest {
 
     @ParameterizedTest
     @EnumSource(SourceId::class)
+    fun `GIVEN no existing report has the same source and normalised hash, WHEN the handler receives a structurally valid report, THEN it registers a new report and ingests its records`(source: SourceId) {
+        val (fileContent, externalReportId) = when (source) {
+            SourceId.SHOP -> "transaction_id,payment_reference,transaction_date,transaction_type,transaction_status,amount,currency\r\nTX-10001,PAY-10001,2026-11-10,PAYMENT,COMPLETED,100.00,AUD\r\n" to "SHOP-REPORT-NEW-10001"
+            SourceId.PP -> "Event ID,Merchant Reference,Event Date,Event Type,Event Status,Gross Amount,Currency Code\r\nEV-10001,PAY-10001,10/11/2026,SALE,SETTLED,10000,AUD\r\n" to "PP-REPORT-NEW-10001"
+        }
+        val filepath = tempDirectory.resolve("${source.name.lowercase()}-report-new.csv")
+        Files.writeString(filepath, fileContent)
+        val receivedAt = Instant.parse("2026-12-23T08:00:00Z")
+        val command = SourceReportCommand(
+            source = source,
+            externalReportId = externalReportId,
+            filepath = filepath,
+            filename = filepath.fileName.toString(),
+            fileFormat = SourceFileFormat.CSV,
+            receivedAt = receivedAt,
+        )
+        val contentHash = ReportContentHasher().hashNormalizedContent(filepath)
+
+        assertTrue(repository.getReports().none { it.source == source && it.contentHash == contentHash })
+
+        handlerFor(source).handle(command)
+
+        val savedReport = repository.getReports().single()
+        assertEquals(source, savedReport.source)
+        assertEquals(externalReportId, savedReport.externalId)
+        assertEquals(contentHash, savedReport.contentHash)
+        assertEquals(SourceReportStatus.PROCESSED, savedReport.status)
+        assertEquals(receivedAt, savedReport.receivedAt)
+        val savedRecord = repository.getSourceRecords().single()
+        assertEquals(savedReport.internalId, savedRecord.sourceReportId)
+        assertEquals(if (source == SourceId.SHOP) RecordSource.SHOP else RecordSource.PP, savedRecord.source)
+        assertEquals(if (source == SourceId.SHOP) "TX-10001" else "EV-10001", savedRecord.externalTransactionId)
+        assertEquals("PAY-10001", savedRecord.transactionReference)
+        assertEquals(RecordTransactionStatus.COMPLETED, savedRecord.transactionStatus)
+        assertEquals(10_000L, savedRecord.transactionAmount)
+        assertEquals(LocalDate.of(2026, 11, 10), savedRecord.transactionDate)
+        assertEquals(RecordType.PAYMENT, savedRecord.transactionType)
+        assertEquals(RecordCurrency.AUD, savedRecord.transactionCurrency)
+        assertTrue(savedRecord.validationErrors.isEmpty())
+    }
+
+    @ParameterizedTest
+    @EnumSource(SourceId::class)
     fun `GIVEN a received source report missing required columns, WHEN the handler prepares and registers it, THEN the report is rejected with source-specific missing columns in the validation reason`(source: SourceId) {
         val (fileContent, missingColumns) = when (source) {
             SourceId.SHOP -> "payment_reference,transaction_date\r\nPAY-10001,2026-11-10\r\n" to listOf(

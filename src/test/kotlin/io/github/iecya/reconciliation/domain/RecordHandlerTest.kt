@@ -559,6 +559,51 @@ class RecordHandlerTest {
 
     @ParameterizedTest
     @EnumSource(RecordSource::class)
+    fun `GIVEN a financial transaction whose source observation changed from one completed amount to a different completed amount, WHEN a new completed observation restores the original amount, THEN it is processed as a financial correction and a new version is created even though the observation matches a historical version`(source: RecordSource) {
+        val transactionDate = LocalDate.of(2026, 11, 25)
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val originalAmount = 10_000L
+        val changedAmount = 11_000L
+        val originalTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = if (source == RecordSource.SHOP) TransactionStatus.UNMATCHED else TransactionStatus.MISSING,
+            shopRecordStatus = if (source == RecordSource.SHOP) RecordTransactionStatus.COMPLETED else null,
+            shopRecordAmount = if (source == RecordSource.SHOP) originalAmount else null,
+            shopRecordTransactionDate = if (source == RecordSource.SHOP) transactionDate else null,
+            ppRecordStatus = if (source == RecordSource.PP) RecordTransactionStatus.COMPLETED else null,
+            ppRecordAmount = if (source == RecordSource.PP) originalAmount else null,
+            ppRecordTransactionDate = if (source == RecordSource.PP) transactionDate else null,
+            version = 1,
+        )
+        val changedAmountObservation = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = changedAmount,
+            transactionCurrency = RecordCurrency.AUD,
+            transactionDate = transactionDate,
+        )
+        val restoredAmountObservation = changedAmountObservation.copy(transactionAmount = originalAmount)
+        val changedTransaction = originalTransaction.copy(
+            shopRecordAmount = if (source == RecordSource.SHOP) changedAmount else null,
+            ppRecordAmount = if (source == RecordSource.PP) changedAmount else null,
+            version = 2,
+        )
+        val restoredTransaction = originalTransaction.copy(version = 3)
+
+        transactionRepository.injectTransaction(originalTransaction)
+        recordHandler.handleRecord(changedAmountObservation)
+        recordHandler.handleRecord(restoredAmountObservation)
+
+        assertStoredTransactionEquals(restoredTransaction)
+        assertEquals(originalTransaction, transactionRepository.loadTransactionVersion(transactionReference, 1))
+        assertEquals(changedTransaction, transactionRepository.loadTransactionVersion(transactionReference, 2))
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
     fun `GIVEN an existing PENDING Financial Transaction with a PENDING record AND a COMPLETED record, WHEN processing a PENDING record for the same source of the COMPLETED record with the same amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
         val shopTransactionDate = LocalDate.of(2026, 11, 25)
         val ppTransactionDate = LocalDate.of(2026, 11, 27)

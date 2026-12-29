@@ -30,10 +30,16 @@ class SourceReportHandler(
         if (!validationResult.isValid) return
 
         repository.updateReportStatus(report.internalId, SourceReportStatus.PROCESSING)
-        reader.forEachRecord(command.filepath) { row ->
-            val sourceRecord = parser.parseCSVTransactionRecord(report.internalId, row)
-            repository.saveSourceRecords(listOf(sourceRecord))
+        try {
+            reader.forEachRecord(command.filepath) { row ->
+                val sourceRecord = parser.parseCSVTransactionRecord(report.internalId, row)
+                repository.saveSourceRecords(listOf(sourceRecord))
+            }
+            repository.updateReportStatus(report.internalId, SourceReportStatus.PROCESSED)
+
+        } catch (e: Exception) {
+            val errorMessage = "Failed to process source report ${report.internalId}: " + (e.message ?: "Unexpected error")
+            repository.updateReportStatus(report.internalId, SourceReportStatus.FAILED, errorMessage)
         }
-        repository.updateReportStatus(report.internalId, SourceReportStatus.PROCESSED)
     }
 }

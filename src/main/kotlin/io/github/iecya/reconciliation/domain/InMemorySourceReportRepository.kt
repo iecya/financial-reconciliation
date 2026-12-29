@@ -1,5 +1,6 @@
 package io.github.iecya.reconciliation.domain
 
+import java.time.Instant
 import java.util.UUID
 
 class InMemorySourceReportRepository : SourceReportRepository {
@@ -14,11 +15,16 @@ class InMemorySourceReportRepository : SourceReportRepository {
         sourceRecords.addAll(records)
     }
 
-    override fun updateReportStatus(reportId: UUID, status: SourceReportStatus) {
+    override fun updateReportStatus(reportId: UUID, status: SourceReportStatus, errorMessage: String?) {
         val reportIndex = reports.indexOfFirst { it.internalId == reportId }
         require(reportIndex >= 0) { "Source report with id '$reportId' does not exist" }
         val report = reports[reportIndex]
-        reports[reportIndex] = report.copy(status = status)
+        reports[reportIndex] = report.copy(
+            status = status,
+            processingStartTime = if (status == SourceReportStatus.PROCESSING) Instant.now() else report.processingStartTime,
+            processingEndTime = if (status in listOf(SourceReportStatus.PROCESSED, SourceReportStatus.FAILED)) Instant.now() else report.processingEndTime,
+            errorMessage = errorMessage ?: report.errorMessage
+        )
     }
 
     internal fun getReports(): List<SourceReport> = reports.toList()

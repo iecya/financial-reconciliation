@@ -206,4 +206,55 @@ class SourceReportHandlerTest {
         assertEquals(receivedAt, report.receivedAt)
         assertEquals(2, repository.getSourceRecords().size)
     }
+
+    @Test
+    fun `GIVEN a valid source report, WHEN an unexpected exception occurs while storing its source records after some records have been stored successfully, THEN the report is FAILED with processing timestamps and an error message, its original receivedAt remains unchanged, and previously stored records are retained`() {
+        val filepath = tempDirectory.resolve("shop-report-with-storage-failure.csv")
+        Files.writeString(
+            filepath,
+            "transaction_id,payment_reference,transaction_date,transaction_type,transaction_status,amount,currency\r\n" +
+                "TX-30001,PAY-30001,2026-11-10,PAYMENT,COMPLETED,12.34,AUD\r\n" +
+                "TX-30002,PAY-30002,2026-11-11,PAYMENT,COMPLETED,5.00,\"AUD\r\n",
+        )
+        val receivedAt = Instant.parse("2026-12-23T08:00:00Z")
+        val command = SourceReportCommand(
+            source = SourceId.SHOP,
+            externalReportId = "SHOP-REPORT-STORAGE-FAILURE",
+            filepath = filepath,
+            filename = filepath.fileName.toString(),
+            fileFormat = SourceFileFormat.CSV,
+            receivedAt = receivedAt,
+        )
+
+        runCatching {
+            handlerFor(SourceId.SHOP).handle(command)
+        }
+
+        val failedReport = repository.getReports().single()
+        val retainedRecords = repository.getSourceRecords()
+        assertEquals(SourceReportStatus.FAILED, failedReport.status)
+        assertNotNull(failedReport.processingStartTime)
+        assertNotNull(failedReport.processingEndTime)
+        assertEquals(receivedAt, failedReport.receivedAt)
+        assertTrue(failedReport.errorMessage!!.startsWith("Failed to process source report ${failedReport.internalId}: "))
+        assertTrue(failedReport.errorMessage!!.substringAfter(": ").isNotBlank())
+        assertEquals(1, retainedRecords.size)
+        val retainedRecord = retainedRecords.single()
+        assertEquals(
+            SourceRecord(
+                source = RecordSource.SHOP,
+                transactionReference = "PAY-30001",
+                transactionStatus = RecordTransactionStatus.COMPLETED,
+                transactionAmount = 1_234L,
+                transactionCurrency = RecordCurrency.AUD,
+                internalRecordId = retainedRecord.internalRecordId,
+                sourceReportId = failedReport.internalId,
+                externalTransactionId = "TX-30001",
+                transactionDate = LocalDate.of(2026, 11, 10),
+                transactionType = RecordType.PAYMENT,
+                validationErrors = emptyList(),
+            ),
+            retainedRecord,
+        )
+    }
 }

@@ -9,10 +9,11 @@ class SourceReportHandler(
     private val parser: SourceReportParser,
 ) {
     fun handle(command: SourceReportCommand) {
+        val reportHash = contentHasher.hashNormalizedContent(command.filepath)
+        if (repository.loadProcessedReportBySourceSha(command.source, reportHash) != null) return
         val schema = SourceReportSchemas.forSource(command.source)
         val headers = reader.getHeaders(command.filepath)
         val validationResult = ReportValidator().validate(headers, schema.requiredColumns)
-        val reportHash = contentHasher.hashNormalizedContent(command.filepath)
         val report = SourceReport(
             source = command.source,
             internalId = UUID.randomUUID(),

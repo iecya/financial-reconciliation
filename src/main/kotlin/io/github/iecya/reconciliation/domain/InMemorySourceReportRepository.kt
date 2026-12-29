@@ -29,7 +29,13 @@ class InMemorySourceReportRepository : SourceReportRepository {
 
     override fun loadValidReportRecords(reportId: UUID): List<SourceRecord> = sourceRecords.filter { it.sourceReportId == reportId && it.validationErrors.isEmpty() }.toList()
 
+    override fun loadProcessedReportBySourceSha(source: SourceId, sha: String): SourceReport? = reports.firstOrNull { it.source == source && it.contentHash == sha && it.status == SourceReportStatus.PROCESSED }
+
     internal fun getReports(): List<SourceReport> = reports.toList()
+
+    internal fun injectReport(report: SourceReport) {
+        reports.add(report)
+    }
 
     internal fun injectRecords(records: List<SourceRecord>) {
         sourceRecords.addAll(records)

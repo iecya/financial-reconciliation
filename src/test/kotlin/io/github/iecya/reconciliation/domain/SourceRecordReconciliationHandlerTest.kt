@@ -35,6 +35,14 @@ class SourceRecordReconciliationHandlerTest {
             validationErrors = validationErrors,
         )
         val validRecord = sourceRecord(firstReportId, RecordSource.SHOP, "PAY-VALID-10001")
+        val secondValidRecord = sourceRecord(
+            firstReportId,
+            RecordSource.SHOP,
+            "PAY-VALID-10002",
+            transactionStatus = RecordTransactionStatus.PENDING,
+            transactionAmount = 9_876L,
+            transactionDate = LocalDate.of(2026, 11, 26),
+        )
         val invalidRecord = sourceRecord(
             firstReportId,
             RecordSource.SHOP,
@@ -44,7 +52,7 @@ class SourceRecordReconciliationHandlerTest {
         )
         val otherReportRecord = sourceRecord(otherReportId, RecordSource.PP, "PAY-OTHER-10001")
 
-        repository.injectRecords(listOf(validRecord, invalidRecord, otherReportRecord))
+        repository.injectRecords(listOf(validRecord, invalidRecord, secondValidRecord, otherReportRecord))
 
         val handler = SourceRecordReconciliationHandler(
             repository,
@@ -58,6 +66,12 @@ class SourceRecordReconciliationHandlerTest {
         assertEquals(validRecord.transactionAmount, reconciledTransaction.shopRecordAmount)
         assertEquals(validRecord.transactionDate, reconciledTransaction.shopRecordTransactionDate)
         assertEquals(1, reconciledTransaction.version)
+        val secondReconciledTransaction = transactionRepository.loadTransaction(secondValidRecord.transactionReference!!)
+        assertEquals(TransactionStatus.UNMATCHED, secondReconciledTransaction.transactionStatus)
+        assertEquals(secondValidRecord.transactionStatus, secondReconciledTransaction.shopRecordStatus)
+        assertEquals(secondValidRecord.transactionAmount, secondReconciledTransaction.shopRecordAmount)
+        assertEquals(secondValidRecord.transactionDate, secondReconciledTransaction.shopRecordTransactionDate)
+        assertEquals(1, secondReconciledTransaction.version)
         assertFailsWith<TransactionNotFoundException> {
             transactionRepository.loadTransaction(invalidRecord.transactionReference!!)
         }

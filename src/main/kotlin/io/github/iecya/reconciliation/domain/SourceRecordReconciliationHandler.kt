@@ -7,7 +7,7 @@ class SourceRecordReconciliationHandler(
     private val recordHandler: RecordHandler
 ) {
     fun handle(reportId: UUID) {
-        val validRecords = repository.loadReportRecords(reportId)
+        val validRecords = repository.loadValidReportRecords(reportId)
         for (record in validRecords) {
             recordHandler.handleRecord(
                 TransactionRecord(

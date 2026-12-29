@@ -27,7 +27,7 @@ class InMemorySourceReportRepository : SourceReportRepository {
         )
     }
 
-    override fun loadReportRecords(reportId: UUID): List<SourceRecord> = sourceRecords.filter { it.sourceReportId == reportId && it.validationErrors.isEmpty() }.toList()
+    override fun loadValidReportRecords(reportId: UUID): List<SourceRecord> = sourceRecords.filter { it.sourceReportId == reportId && it.validationErrors.isEmpty() }.toList()
 
     internal fun getReports(): List<SourceReport> = reports.toList()
 

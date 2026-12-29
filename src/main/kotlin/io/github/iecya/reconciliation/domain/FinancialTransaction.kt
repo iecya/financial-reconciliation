@@ -59,7 +59,23 @@ class FinancialTransaction(private val transactionReference: String) {
     private fun isStatusRegression(currentStatus: RecordTransactionStatus?, record: TransactionRecord): Boolean =
         record.transactionStatus == RecordTransactionStatus.PENDING && currentStatus == RecordTransactionStatus.COMPLETED
 
+    private fun isSameRecord(record: TransactionRecord): Boolean {
+        return when (record.source) {
+            RecordSource.PP -> {
+                this.ppRecordStatus == record.transactionStatus &&
+                this.ppRecordAmount == record.transactionAmount &&
+                this.ppRecordTransactionDate == record.transactionDate
+            }
+            RecordSource.SHOP -> {
+                this.shopRecordStatus == record.transactionStatus &&
+                this.shopRecordAmount == record.transactionAmount &&
+                this.shopRecordTransactionDate == record.transactionDate
+            }
+        }
+    }
+
     private fun updateRecords(record: TransactionRecord): Boolean {
+        if (isSameRecord(record)) return false
         when (record.source) {
             RecordSource.PP -> {
                 if (isStatusRegression(this.ppRecordStatus, record)) return false

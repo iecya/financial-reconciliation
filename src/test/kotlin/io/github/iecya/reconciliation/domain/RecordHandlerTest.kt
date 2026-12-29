@@ -30,6 +30,14 @@ class RecordHandlerTest {
             Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.COMPLETED),
             Arguments.of(RecordTransactionStatus.COMPLETED, RecordTransactionStatus.COMPLETED),
         )
+
+        @JvmStatic
+        fun identicalObservationCases() = listOf(
+            Arguments.of(RecordSource.SHOP, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordSource.SHOP, RecordTransactionStatus.COMPLETED),
+            Arguments.of(RecordSource.PP, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordSource.PP, RecordTransactionStatus.COMPLETED),
+        )
     }
 
     private fun assertStoredTransactionEquals(expected: Transaction, idIsGenerated: Boolean = false) {
@@ -52,8 +60,7 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordTransactionStatus::class)
     fun `GIVEN a non-existing Financial Transaction, WHEN new SHOP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
-        val shopTransactionDate = LocalDate.of(2026, 11, 25)
-        val ppTransactionDate = LocalDate.of(2026, 11, 27)
+        val transactionDate = LocalDate.of(2026, 11, 25)
         val transactionReference = "PAY-10001"
         val recordAmount = 10_000L
         val record = TransactionRecord(
@@ -62,7 +69,7 @@ class RecordHandlerTest {
             transactionStatus = recordTransactionStatus,
             transactionAmount = recordAmount,
             transactionCurrency = RecordCurrency.AUD,
-            transactionDate = shopTransactionDate,
+            transactionDate = transactionDate,
         )
 
         recordHandler.handleRecord(record)
@@ -73,7 +80,7 @@ class RecordHandlerTest {
             transactionStatus = TransactionStatus.UNMATCHED,
             shopRecordStatus = recordTransactionStatus,
             shopRecordAmount = recordAmount,
-            shopRecordTransactionDate = shopTransactionDate,
+            shopRecordTransactionDate = transactionDate,
             version = 1,
         )
         assertStoredTransactionEquals(expectedTransaction, idIsGenerated = true)
@@ -82,7 +89,6 @@ class RecordHandlerTest {
     @ParameterizedTest
     @EnumSource(RecordTransactionStatus::class)
     fun `GIVEN a non-existing Financial Transaction, WHEN new PP Transaction Record is processed, THEN create new Financial Transaction`(recordTransactionStatus: RecordTransactionStatus) {
-        val shopTransactionDate = LocalDate.of(2026, 11, 25)
         val ppTransactionDate = LocalDate.of(2026, 11, 27)
         val transactionReference = "PAY-10001"
         val recordAmount = 10_000L
@@ -523,6 +529,130 @@ class RecordHandlerTest {
         val previousTransactionVersion = transactionRepository.loadTransactionVersion(transactionReference, 2)
         assertStoredTransactionEquals(existingTransaction)
         assertEquals(existingTransaction, previousTransactionVersion)
+    }
+
+    @ParameterizedTest
+    @MethodSource("identicalObservationCases")
+    fun `GIVEN an existing Financial Transaction containing a SHOP or PP observation, WHEN another valid observation from the same source has identical status, amount and transaction date, THEN the financial transaction remains unchanged and no new version is created`(
+        source: RecordSource,
+        recordStatus: RecordTransactionStatus,
+    ) {
+        val transactionDate = LocalDate.of(2026, 11, 25)
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = if (source == RecordSource.SHOP) TransactionStatus.UNMATCHED else TransactionStatus.MISSING,
+            shopRecordStatus = if (source == RecordSource.SHOP) recordStatus else null,
+            shopRecordAmount = if (source == RecordSource.SHOP) transactionAmount else null,
+            shopRecordTransactionDate = if (source == RecordSource.SHOP) transactionDate else null,
+            ppRecordStatus = if (source == RecordSource.PP) recordStatus else null,
+            ppRecordAmount = if (source == RecordSource.PP) transactionAmount else null,
+            ppRecordTransactionDate = if (source == RecordSource.PP) transactionDate else null,
+            version = 1,
+        )
+        val repeatedObservation = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = recordStatus,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+            transactionDate = transactionDate,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(repeatedObservation)
+
+        assertStoredTransactionEquals(existingTransaction)
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
+    fun `GIVEN a financial transaction whose source observation changed from one completed amount to a different completed amount, WHEN a new completed observation restores the original amount, THEN it is processed as a financial correction and a new version is created even though the observation matches a historical version`(source: RecordSource) {
+        val transactionDate = LocalDate.of(2026, 11, 25)
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val originalAmount = 10_000L
+        val changedAmount = 11_000L
+        val originalTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = if (source == RecordSource.SHOP) TransactionStatus.UNMATCHED else TransactionStatus.MISSING,
+            shopRecordStatus = if (source == RecordSource.SHOP) RecordTransactionStatus.COMPLETED else null,
+            shopRecordAmount = if (source == RecordSource.SHOP) originalAmount else null,
+            shopRecordTransactionDate = if (source == RecordSource.SHOP) transactionDate else null,
+            ppRecordStatus = if (source == RecordSource.PP) RecordTransactionStatus.COMPLETED else null,
+            ppRecordAmount = if (source == RecordSource.PP) originalAmount else null,
+            ppRecordTransactionDate = if (source == RecordSource.PP) transactionDate else null,
+            version = 1,
+        )
+        val changedAmountObservation = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = changedAmount,
+            transactionCurrency = RecordCurrency.AUD,
+            transactionDate = transactionDate,
+        )
+        val restoredAmountObservation = changedAmountObservation.copy(transactionAmount = originalAmount)
+        val changedTransaction = originalTransaction.copy(
+            shopRecordAmount = if (source == RecordSource.SHOP) changedAmount else null,
+            ppRecordAmount = if (source == RecordSource.PP) changedAmount else null,
+            version = 2,
+        )
+        val restoredTransaction = originalTransaction.copy(version = 3)
+
+        transactionRepository.injectTransaction(originalTransaction)
+        recordHandler.handleRecord(changedAmountObservation)
+        recordHandler.handleRecord(restoredAmountObservation)
+
+        assertStoredTransactionEquals(restoredTransaction)
+        assertEquals(originalTransaction, transactionRepository.loadTransactionVersion(transactionReference, 1))
+        assertEquals(changedTransaction, transactionRepository.loadTransactionVersion(transactionReference, 2))
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
+    fun `GIVEN an existing financial transaction, WHEN an accepted observation changes its source transaction date without changing the aggregate reconciliation status, THEN a new version is created with the updated source data`(source: RecordSource) {
+        val shopTransactionDate = LocalDate.of(2026, 11, 25)
+        val ppTransactionDate = LocalDate.of(2026, 11, 27)
+        val updatedTransactionDate = LocalDate.of(2026, 11, 28)
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = TransactionStatus.MATCHED,
+            shopRecordStatus = RecordTransactionStatus.COMPLETED,
+            shopRecordAmount = transactionAmount,
+            shopRecordTransactionDate = shopTransactionDate,
+            ppRecordStatus = RecordTransactionStatus.COMPLETED,
+            ppRecordAmount = transactionAmount,
+            ppRecordTransactionDate = ppTransactionDate,
+            version = 1,
+        )
+        val observationWithUpdatedDate = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+            transactionDate = updatedTransactionDate,
+        )
+        val expectedTransaction = existingTransaction.copy(
+            shopRecordTransactionDate = if (source == RecordSource.SHOP) updatedTransactionDate else shopTransactionDate,
+            ppRecordTransactionDate = if (source == RecordSource.PP) updatedTransactionDate else ppTransactionDate,
+            version = 2,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(observationWithUpdatedDate)
+
+        assertStoredTransactionEquals(expectedTransaction)
+        assertEquals(existingTransaction, transactionRepository.loadTransactionVersion(transactionReference, 1))
     }
 
     @ParameterizedTest

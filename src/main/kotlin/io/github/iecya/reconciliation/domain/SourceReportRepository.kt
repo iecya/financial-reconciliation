@@ -6,4 +6,5 @@ interface SourceReportRepository {
     fun saveReport(report: SourceReport)
     fun saveSourceRecords(records: List<SourceRecord>)
     fun updateReportStatus(reportId: UUID, status: SourceReportStatus, errorMessage: String? = null)
+    fun loadValidReportRecords(reportId: UUID): List<SourceRecord>
 }

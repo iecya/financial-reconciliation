@@ -30,6 +30,14 @@ class RecordHandlerTest {
             Arguments.of(RecordTransactionStatus.PENDING, RecordTransactionStatus.COMPLETED),
             Arguments.of(RecordTransactionStatus.COMPLETED, RecordTransactionStatus.COMPLETED),
         )
+
+        @JvmStatic
+        fun identicalObservationCases() = listOf(
+            Arguments.of(RecordSource.SHOP, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordSource.SHOP, RecordTransactionStatus.COMPLETED),
+            Arguments.of(RecordSource.PP, RecordTransactionStatus.PENDING),
+            Arguments.of(RecordSource.PP, RecordTransactionStatus.COMPLETED),
+        )
     }
 
     private fun assertStoredTransactionEquals(expected: Transaction, idIsGenerated: Boolean = false) {
@@ -524,8 +532,11 @@ class RecordHandlerTest {
     }
 
     @ParameterizedTest
-    @EnumSource(RecordSource::class)
-    fun `GIVEN an existing Financial Transaction containing a SHOP or PP observation, WHEN another valid observation from the same source has identical status, amount and transaction date, THEN the financial transaction remains unchanged and no new version is created`(source: RecordSource) {
+    @MethodSource("identicalObservationCases")
+    fun `GIVEN an existing Financial Transaction containing a SHOP or PP observation, WHEN another valid observation from the same source has identical status, amount and transaction date, THEN the financial transaction remains unchanged and no new version is created`(
+        source: RecordSource,
+        recordStatus: RecordTransactionStatus,
+    ) {
         val transactionDate = LocalDate.of(2026, 11, 25)
         val transactionReference = "PAY-10001"
         val transactionId = UUID.randomUUID()
@@ -534,10 +545,10 @@ class RecordHandlerTest {
             financialTransactionId = transactionId,
             transactionReference = transactionReference,
             transactionStatus = if (source == RecordSource.SHOP) TransactionStatus.UNMATCHED else TransactionStatus.MISSING,
-            shopRecordStatus = if (source == RecordSource.SHOP) RecordTransactionStatus.COMPLETED else null,
+            shopRecordStatus = if (source == RecordSource.SHOP) recordStatus else null,
             shopRecordAmount = if (source == RecordSource.SHOP) transactionAmount else null,
             shopRecordTransactionDate = if (source == RecordSource.SHOP) transactionDate else null,
-            ppRecordStatus = if (source == RecordSource.PP) RecordTransactionStatus.COMPLETED else null,
+            ppRecordStatus = if (source == RecordSource.PP) recordStatus else null,
             ppRecordAmount = if (source == RecordSource.PP) transactionAmount else null,
             ppRecordTransactionDate = if (source == RecordSource.PP) transactionDate else null,
             version = 1,
@@ -545,7 +556,7 @@ class RecordHandlerTest {
         val repeatedObservation = TransactionRecord(
             source = source,
             transactionReference = transactionReference,
-            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionStatus = recordStatus,
             transactionAmount = transactionAmount,
             transactionCurrency = RecordCurrency.AUD,
             transactionDate = transactionDate,

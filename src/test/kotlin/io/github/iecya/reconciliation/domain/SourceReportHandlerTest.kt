@@ -16,6 +16,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 
 class SourceReportHandlerTest {
     @TempDir
@@ -114,6 +115,59 @@ class SourceReportHandlerTest {
         assertEquals(RecordType.PAYMENT, savedRecord.transactionType)
         assertEquals(RecordCurrency.AUD, savedRecord.transactionCurrency)
         assertTrue(savedRecord.validationErrors.isEmpty())
+    }
+
+    @ParameterizedTest
+    @EnumSource(SourceId::class)
+    fun `GIVEN an existing PROCESSED source report, WHEN the handler receives a report from the same source with the same normalised SHA-256 content hash, THEN the incoming report is ignored, no new report or source records are stored, and the existing report and its records are unchanged`(source: SourceId) {
+        val (fileContent, incomingExternalReportId) = when (source) {
+            SourceId.SHOP -> "transaction_id,payment_reference,transaction_date,transaction_type,transaction_status,amount,currency\r\nTX-40001,PAY-40001,2026-11-10,PAYMENT,COMPLETED,100.00,AUD\r\n" to "SHOP-REPORT-RETRY-40001"
+            SourceId.PP -> "Event ID,Merchant Reference,Event Date,Event Type,Event Status,Gross Amount,Currency Code\r\nEV-40001,PAY-40001,10/11/2026,SALE,SETTLED,10000,AUD\r\n" to "PP-REPORT-RETRY-40001"
+        }
+        val filepath = tempDirectory.resolve("${source.name.lowercase()}-report-retry.csv")
+        Files.writeString(filepath, fileContent)
+        val contentHash = ReportContentHasher().hashNormalizedContent(filepath)
+        val existingReportId = UUID.randomUUID()
+        val originalReceivedAt = Instant.parse("2026-12-23T08:00:00Z")
+        val existingReport = SourceReport(
+            source = source,
+            internalId = existingReportId,
+            externalId = "${source.name}-REPORT-ORIGINAL-40001",
+            contentHash = contentHash,
+            filename = "original-${source.name.lowercase()}-report.csv",
+            fileFormat = SourceFileFormat.CSV,
+            receivedAt = originalReceivedAt,
+            status = SourceReportStatus.PROCESSED,
+            processingStartTime = Instant.parse("2026-12-23T08:01:00Z"),
+            processingEndTime = Instant.parse("2026-12-23T08:02:00Z"),
+        )
+        val existingRecord = SourceRecord(
+            source = if (source == SourceId.SHOP) RecordSource.SHOP else RecordSource.PP,
+            transactionReference = "PAY-40001",
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = 10_000L,
+            transactionCurrency = RecordCurrency.AUD,
+            internalRecordId = UUID.randomUUID(),
+            sourceReportId = existingReportId,
+            externalTransactionId = if (source == SourceId.SHOP) "TX-40001" else "EV-40001",
+            transactionDate = LocalDate.of(2026, 11, 10),
+            transactionType = RecordType.PAYMENT,
+        )
+        repository.injectReport(existingReport)
+        repository.injectRecords(listOf(existingRecord))
+        val command = SourceReportCommand(
+            source = source,
+            externalReportId = incomingExternalReportId,
+            filepath = filepath,
+            filename = filepath.fileName.toString(),
+            fileFormat = SourceFileFormat.CSV,
+            receivedAt = Instant.parse("2026-12-24T08:00:00Z"),
+        )
+
+        handlerFor(source).handle(command)
+
+        assertEquals(listOf(existingReport), repository.getReports())
+        assertEquals(listOf(existingRecord), repository.getSourceRecords())
     }
 
     @ParameterizedTest

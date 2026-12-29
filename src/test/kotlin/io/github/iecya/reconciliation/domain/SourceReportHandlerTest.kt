@@ -208,7 +208,7 @@ class SourceReportHandlerTest {
     }
 
     @Test
-    fun `GIVEN a valid source report, WHEN an unexpected exception occurs while storing its source records after some records have been stored successfully, THEN the report is FAILED with processing timestamps and an error message, its original receivedAt remains unchanged, and previously stored records are retained`() {
+    fun `GIVEN a valid source report, WHEN an unexpected exception occurs during record ingestion after some records have been stored successfully, THEN the report is FAILED with processing timestamps and an error message, its original receivedAt remains unchanged, and previously stored records are retained`() {
         val filepath = tempDirectory.resolve("shop-report-with-storage-failure.csv")
         Files.writeString(
             filepath,
@@ -226,9 +226,7 @@ class SourceReportHandlerTest {
             receivedAt = receivedAt,
         )
 
-        runCatching {
-            handlerFor(SourceId.SHOP).handle(command)
-        }
+        handlerFor(SourceId.SHOP).handle(command)
 
         val failedReport = repository.getReports().single()
         val retainedRecords = repository.getSourceRecords()

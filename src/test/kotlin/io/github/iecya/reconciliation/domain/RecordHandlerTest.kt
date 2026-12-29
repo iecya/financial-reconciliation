@@ -527,6 +527,40 @@ class RecordHandlerTest {
 
     @ParameterizedTest
     @EnumSource(RecordSource::class)
+    fun `GIVEN an existing Financial Transaction containing a SHOP or PP observation, WHEN another valid observation from the same source has identical status, amount and transaction date, THEN the financial transaction remains unchanged and no new version is created`(source: RecordSource) {
+        val transactionDate = LocalDate.of(2026, 11, 25)
+        val transactionReference = "PAY-10001"
+        val transactionId = UUID.randomUUID()
+        val transactionAmount = 10_000L
+        val existingTransaction = Transaction(
+            financialTransactionId = transactionId,
+            transactionReference = transactionReference,
+            transactionStatus = if (source == RecordSource.SHOP) TransactionStatus.UNMATCHED else TransactionStatus.MISSING,
+            shopRecordStatus = if (source == RecordSource.SHOP) RecordTransactionStatus.COMPLETED else null,
+            shopRecordAmount = if (source == RecordSource.SHOP) transactionAmount else null,
+            shopRecordTransactionDate = if (source == RecordSource.SHOP) transactionDate else null,
+            ppRecordStatus = if (source == RecordSource.PP) RecordTransactionStatus.COMPLETED else null,
+            ppRecordAmount = if (source == RecordSource.PP) transactionAmount else null,
+            ppRecordTransactionDate = if (source == RecordSource.PP) transactionDate else null,
+            version = 1,
+        )
+        val repeatedObservation = TransactionRecord(
+            source = source,
+            transactionReference = transactionReference,
+            transactionStatus = RecordTransactionStatus.COMPLETED,
+            transactionAmount = transactionAmount,
+            transactionCurrency = RecordCurrency.AUD,
+            transactionDate = transactionDate,
+        )
+
+        transactionRepository.injectTransaction(existingTransaction)
+        recordHandler.handleRecord(repeatedObservation)
+
+        assertStoredTransactionEquals(existingTransaction)
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordSource::class)
     fun `GIVEN an existing PENDING Financial Transaction with a PENDING record AND a COMPLETED record, WHEN processing a PENDING record for the same source of the COMPLETED record with the same amount, THEN the existing transaction remains unchanged and no new version is created`(source: RecordSource) {
         val shopTransactionDate = LocalDate.of(2026, 11, 25)
         val ppTransactionDate = LocalDate.of(2026, 11, 27)
